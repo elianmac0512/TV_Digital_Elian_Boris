@@ -1,0 +1,2446 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Renvex - Ver películas en línea</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/responsive.css">
+    <link rel="stylesheet" href="css/hamburger.css">
+    <link rel="shortcut icon" href="icon/Favicon.png" type="image/x-icon">
+
+    <style>
+        /* ── Modo solo control remoto cuando la sesión está iniciada (flecha visible, clics bloqueados) ── */
+        body.tv-mode-locked {
+            cursor: default;
+        }
+
+        body.tv-mode-locked header,
+        body.tv-mode-locked main,
+        body.tv-mode-locked footer,
+        body.tv-mode-locked .overlay {
+            pointer-events: none !important;
+            user-select: none !important;
+        }
+
+        body.tv-mode-locked #tv-remote,
+        body.tv-mode-locked #tv-remote *,
+        body.tv-mode-locked #tv-keyboard,
+        body.tv-mode-locked #tv-keyboard *,
+        body.tv-mode-locked #onboarding-flow:not(.hidden),
+        body.tv-mode-locked #onboarding-flow:not(.hidden) * {
+            pointer-events: auto !important;
+            cursor: pointer;
+        }
+
+        /* ── Buscador en la barra superior ── */
+        .renvex-search {
+            position: relative;
+            display: flex;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 999px;
+            padding: 4px 10px;
+            margin-right: 10px;
+        }
+
+        .renvex-search input {
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #fff;
+            font-family: inherit;
+            font-size: 0.86rem;
+            width: 170px;
+            padding: 4px 6px;
+        }
+
+        .renvex-search input::placeholder {
+            color: #bbb;
+        }
+
+        .renvex-search button {
+            background: transparent;
+            border: none;
+            color: #fff;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            padding: 2px 4px;
+        }
+
+        .renvex-search-results {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            width: 280px;
+            max-height: 320px;
+            overflow-y: auto;
+            background: #141414;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 10px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.8);
+            display: none;
+            z-index: 10000;
+        }
+
+        .renvex-search-results.active {
+            display: block;
+        }
+
+        .renvex-search-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 10px;
+            cursor: pointer;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        }
+
+        .renvex-search-item:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .renvex-search-item img {
+            width: 36px;
+            height: 52px;
+            object-fit: cover;
+            border-radius: 4px;
+            flex-shrink: 0;
+        }
+
+        .renvex-search-item span {
+            color: #fff;
+            font-size: 0.86rem;
+        }
+
+        .renvex-search-empty {
+            padding: 14px 12px;
+            color: #aaa;
+            font-size: 0.88rem;
+            text-align: center;
+        }
+
+        /* ── Control remoto virtual (lado derecho, solo con sesión iniciada) ── */
+        .tv-remote {
+            position: fixed;
+            right: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 118px;
+            background: linear-gradient(180deg, #1f1f1f 0%, #101010 100%);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 26px;
+            padding: 14px 10px 16px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.75);
+            z-index: 2147483647;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            user-select: none;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .tv-remote.visible {
+            display: flex;
+        }
+
+        .tv-remote-header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 4px;
+        }
+
+        .tv-remote-brand {
+            font-size: 0.62rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            color: #e50914;
+        }
+
+        .tv-remote-toggle {
+            background: transparent;
+            border: none;
+            color: #aaa;
+            font-size: 0.85rem;
+            cursor: pointer;
+            padding: 0 2px;
+        }
+
+        .tv-remote-toggle:hover {
+            color: #fff;
+        }
+
+        .tv-remote.minimized {
+            width: auto;
+            padding: 8px 10px;
+            border-radius: 16px;
+        }
+
+        .tv-remote.minimized .tv-remote-body {
+            display: none;
+        }
+
+        .tv-remote-body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+        }
+
+        .tv-dpad {
+            position: relative;
+            width: 92px;
+            height: 92px;
+            border-radius: 50%;
+            background: #242424;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            align-items: center;
+            justify-items: center;
+            padding: 4px;
+            box-sizing: border-box;
+        }
+
+        .tv-dpad button {
+            background: transparent;
+            border: none;
+            color: #fff;
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s;
+        }
+
+        .tv-dpad button:hover {
+            background: rgba(255, 255, 255, 0.16);
+        }
+
+        .tv-dpad button:active {
+            background: #e50914;
+        }
+
+        .tv-dpad .tv-ok {
+            background: #e50914;
+            color: #fff;
+            font-size: 0.62rem;
+            font-weight: 800;
+            width: 32px;
+            height: 32px;
+        }
+
+        .tv-dpad .tv-ok:hover {
+            background: #ff1f2c;
+        }
+
+        .tv-row-btns {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            gap: 6px;
+        }
+
+        .tv-btn {
+            flex: 1;
+            background: #262626;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #fff;
+            border-radius: 10px;
+            padding: 7px 4px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s;
+            text-align: center;
+        }
+
+        .tv-btn:hover {
+            background: #3a3a3a;
+        }
+
+        .tv-btn:active {
+            background: #e50914;
+        }
+
+        .tv-remote-focus {
+            outline: 3px solid #e50914 !important;
+            outline-offset: 2px !important;
+            box-shadow: 0 0 18px rgba(229, 9, 20, 0.8) !important;
+            transform: scale(1.03);
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+        }
+
+        /* ── Cuando el video está en pantalla completa (pero deja ver el control) ── */
+        body.video-is-fullscreen #movie-overlay {
+            padding: 0 !important;
+            background: #000 !important;
+        }
+
+        body.video-is-fullscreen #movie-popup {
+            width: 100vw !important;
+            height: 100vh !important;
+            max-width: 100vw !important;
+            max-height: 100vh !important;
+            border-radius: 0 !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            overflow: hidden !important;
+        }
+
+        body.video-is-fullscreen .popup-left,
+        body.video-is-fullscreen .popup-cast-details,
+        body.video-is-fullscreen .popup-bottom-banner,
+        body.video-is-fullscreen .popup-similar-wrap,
+        body.video-is-fullscreen #popup-close {
+            display: none !important;
+        }
+
+        body.video-is-fullscreen .popup-top,
+        body.video-is-fullscreen .popup-right,
+        body.video-is-fullscreen .popup-trailer-box,
+        body.video-is-fullscreen #popup-trailer,
+        body.video-is-fullscreen #movie-overlay video {
+            display: block !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            max-width: 100vw !important;
+            max-height: 100vh !important;
+            object-fit: contain !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border-radius: 0 !important;
+            background: #000 !important;
+        }
+
+        /* ── Teclado virtual en pantalla (navegable con control remoto) ── */
+        .tv-keyboard {
+            position: fixed;
+            left: 50%;
+            bottom: 18px;
+            transform: translateX(-50%);
+            width: min(680px, calc(100vw - 170px));
+            background: #141414;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 16px;
+            padding: 14px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9);
+            z-index: 2147483646;
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .tv-keyboard.active {
+            display: flex;
+        }
+
+        .tv-kb-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 10px;
+            background: #0b0b0b;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 0.95rem;
+        }
+
+        .tv-kb-preview {
+            flex: 1;
+            min-height: 20px;
+            word-break: break-all;
+            color: #fff;
+        }
+
+        .tv-kb-row {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .tv-key {
+            flex: 1;
+            min-width: 32px;
+            height: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 8px;
+            background: #242424;
+            color: #fff;
+            font-size: 0.92rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .tv-key.wide {
+            flex: 2.2;
+        }
+
+        .tv-key.accent {
+            background: #e50914;
+            border-color: #e50914;
+        }
+
+        /* ── Flujo de bienvenida y suscripción (encima a pantalla completa) ── */
+        .onboarding-flow {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 99999;
+            overflow: hidden;
+            background: #000;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .onboarding-flow.hidden {
+            display: none;
+        }
+
+        .ob-screen {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow-y: auto;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.25s ease, visibility 0.25s ease;
+            z-index: 1;
+        }
+
+        .ob-screen.active {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+            z-index: 10;
+        }
+
+        .ob-welcome {
+            background: #000;
+            color: #fff;
+        }
+
+        .ob-bg-grid {
+            position: absolute;
+            inset: 0;
+            height: 76vh;
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 10px;
+            padding: 10px;
+            opacity: 0.35;
+            transform: rotate(-4deg) scale(1.12);
+            pointer-events: none;
+        }
+
+        .ob-bg-grid img {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+            border-radius: 6px;
+        }
+
+        .ob-bg-overlay {
+            position: absolute;
+            inset: 0;
+            height: 78vh;
+            background: radial-gradient(circle at center, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.92) 85%);
+            pointer-events: none;
+        }
+
+        .ob-header-dark {
+            position: relative;
+            z-index: 2;
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 20px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .ob-logo { text-decoration: none; }
+
+        .ob-logo-text {
+            color: #e50914;
+            font-size: 2rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            text-decoration: none;
+        }
+
+        .ob-header-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .ob-lang {
+            background: rgba(0, 0, 0, 0.7);
+            color: #fff;
+            border: 1px solid #666;
+            border-radius: 4px;
+            padding: 6px 12px;
+            font-size: 0.85rem;
+        }
+
+        .ob-btn-red-sm {
+            background: #e50914;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            padding: 7px 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .ob-hero-center {
+            position: relative;
+            z-index: 2;
+            max-width: 660px;
+            margin: 70px auto 50px;
+            text-align: center;
+            padding: 0 20px;
+        }
+
+        .ob-hero-center h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            line-height: 1.1;
+            margin-bottom: 14px;
+        }
+
+        .ob-price { font-size: 1.15rem; font-weight: 600; margin-bottom: 20px; }
+        .ob-subtitle { font-size: 0.96rem; color: #ddd; margin-bottom: 16px; }
+
+        .ob-email-form {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .ob-email-form input {
+            flex: 1;
+            min-width: 240px;
+            max-width: 380px;
+            padding: 14px 16px;
+            border-radius: 4px;
+            border: 1px solid #666;
+            background: rgba(20, 20, 20, 0.85);
+            color: #fff;
+            font-size: 1rem;
+        }
+
+        .ob-btn-red {
+            background: #e50914;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            padding: 14px 26px;
+            font-size: 1.15rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .ob-curve {
+            position: relative;
+            z-index: 2;
+            height: 28px;
+            border-top: 4px solid #e50914;
+            border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+            background: #000;
+        }
+
+        .ob-trending-wrap {
+            position: relative;
+            z-index: 2;
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 20px 28px 60px;
+        }
+
+        .ob-trending-wrap h2 { font-size: 1.5rem; margin-bottom: 18px; }
+
+        .ob-trending-row {
+            display: flex;
+            gap: 26px;
+            overflow-x: auto;
+            padding: 10px 0 20px 18px;
+        }
+
+        .ob-trend-card {
+            position: relative;
+            flex: 0 0 165px;
+            cursor: default;
+            transition: transform 0.2s ease;
+        }
+
+        .ob-trend-card:hover { transform: scale(1.05); }
+
+        .ob-trend-card img {
+            width: 100%;
+            height: 235px;
+            object-fit: cover;
+            border-radius: 8px;
+            display: block;
+        }
+
+        .ob-trend-num {
+            position: absolute;
+            left: -18px;
+            bottom: -10px;
+            font-size: 4.5rem;
+            font-weight: 900;
+            color: #000;
+            -webkit-text-stroke: 2px #fff;
+            line-height: 1;
+        }
+
+        .ob-light { background: #fff; color: #333; display: flex; flex-direction: column; }
+
+        .ob-header-light {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 18px 36px;
+            border-bottom: 1px solid #e6e6e6;
+            background: #fff;
+            flex-shrink: 0;
+        }
+
+        .ob-link-btn {
+            background: none;
+            border: none;
+            font-weight: 600;
+            color: #333;
+            cursor: pointer;
+            font-size: 0.95rem;
+        }
+
+        .ob-light-center {
+            max-width: 440px;
+            margin: auto;
+            padding: 40px 20px;
+            text-align: center;
+        }
+
+        .ob-check-circle, .ob-lock-circle {
+            width: 48px;
+            height: 48px;
+            border: 2px solid #e50914;
+            border-radius: 50%;
+            color: #e50914;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            margin-bottom: 16px;
+        }
+
+        .ob-step-label { font-size: 0.85rem; color: #555; margin-bottom: 6px; }
+        .ob-light h2 { font-size: 1.9rem; color: #111; margin-bottom: 20px; }
+
+        .ob-benefits {
+            list-style: none;
+            padding: 0;
+            margin: 0 auto 28px;
+            text-align: left;
+            max-width: 310px;
+        }
+
+        .ob-benefits li { display: flex; gap: 10px; margin-bottom: 12px; font-size: 0.98rem; }
+        .ob-benefits span { color: #e50914; font-weight: 700; }
+
+        .ob-btn-red-wide {
+            width: 100%;
+            background: #e50914;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            padding: 15px;
+            font-size: 1.15rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .ob-plans-wrap { max-width: 1020px; margin: 30px auto 50px; padding: 0 20px; }
+
+        .ob-plans-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 16px;
+            margin: 24px 0 28px;
+        }
+
+        .ob-plan-card {
+            border: 1px solid #d5d5d5;
+            border-radius: 14px;
+            overflow: hidden;
+            cursor: pointer;
+            background: #fff;
+            transition: box-shadow 0.2s, border-color 0.2s;
+        }
+
+        .ob-plan-card.selected {
+            border-color: #e50914;
+            box-shadow: 0 8px 24px rgba(229, 9, 20, 0.18);
+        }
+
+        .ob-popular-badge {
+            background: #e50914;
+            color: #fff;
+            text-align: center;
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 4px;
+        }
+
+        .ob-plan-head { padding: 18px; color: #fff; position: relative; margin: 8px; border-radius: 10px; }
+        .ob-grad-basic { background: linear-gradient(135deg, #1f4db8, #6b38b6); }
+        .ob-grad-standard { background: linear-gradient(135deg, #2b45a2, #9b2fae); }
+        .ob-grad-premium { background: linear-gradient(135deg, #1e3b8a, #d90f2e); }
+
+        .ob-plan-check {
+            position: absolute;
+            right: 12px;
+            bottom: 12px;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #fff;
+            color: #111;
+            font-size: 0.8rem;
+            font-weight: 800;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .ob-plan-card.selected .ob-plan-check { display: flex; }
+        .ob-plan-body { padding: 12px 18px 20px; }
+        .ob-plan-row { padding: 10px 0; border-bottom: 1px solid #eee; }
+        .ob-plan-row:last-child { border-bottom: none; }
+        .ob-plan-row small { display: block; color: #777; font-size: 0.78rem; }
+        .ob-plan-row strong { font-size: 0.92rem; color: #222; }
+        .ob-plans-action { max-width: 340px; margin: 0 auto; }
+
+        .ob-pay-desc { font-size: 0.94rem; color: #444; margin-bottom: 24px; line-height: 1.5; }
+
+        .ob-pay-option {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 18px;
+            border: 2px solid #ccc;
+            border-radius: 6px;
+            background: #fff;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .ob-pay-title { display: block; font-size: 0.98rem; color: #222; margin-bottom: 6px; }
+        .ob-card-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+
+        .ob-card-badges span {
+            border: 1px solid #ccc;
+            border-radius: 3px;
+            padding: 2px 6px;
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: #1d3c8a;
+        }
+
+        .ob-pay-arrow { font-size: 1.6rem; color: #555; }
+        .ob-card-form-wrap { text-align: left; max-width: 460px; }
+
+        .ob-back-link {
+            background: none;
+            border: none;
+            color: #0071eb;
+            font-size: 0.88rem;
+            cursor: pointer;
+            margin-bottom: 12px;
+            padding: 0;
+        }
+
+        .ob-card-form input[type="text"],
+        .ob-card-form input[type="password"],
+        .ob-card-form input[type="email"] {
+            width: 100%;
+            padding: 13px 14px;
+            border: 1px solid #888;
+            border-radius: 4px;
+            margin-bottom: 10px;
+            font-size: 0.95rem;
+            box-sizing: border-box;
+        }
+
+        .ob-card-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+        .ob-selected-plan-box {
+            background: #f4f4f4;
+            padding: 12px 14px;
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 8px 0 14px;
+        }
+
+        .ob-selected-plan-box small { display: block; color: #666; }
+        .ob-change-link { background: none; border: none; color: #0071eb; font-weight: 600; cursor: pointer; }
+        .ob-accept { display: flex; gap: 8px; font-size: 0.82rem; color: #555; margin-bottom: 16px; align-items: flex-start; }
+
+        .ob-error-msg {
+            display: none;
+            color: #e50914;
+            font-size: 0.82rem;
+            font-weight: 600;
+            margin: -6px 0 10px;
+            text-align: left;
+        }
+
+        .ob-error-msg.visible { display: block; }
+        .ob-input-error { border-color: #e50914 !important; }
+
+        .ob-profiles-screen {
+            background: #141414;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 40px 20px;
+        }
+
+        .ob-profiles-title { font-size: 2.4rem; font-weight: 500; margin-bottom: 36px; }
+
+        .ob-profiles-grid {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 28px;
+            max-width: 820px;
+            margin-bottom: 36px;
+        }
+
+        .ob-profile-card { position: relative; width: 130px; cursor: pointer; transition: transform 0.2s ease; text-align: center; }
+        .ob-profile-card:hover { transform: scale(1.06); }
+
+        .ob-profile-avatar {
+            width: 130px;
+            height: 130px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3.4rem;
+            font-weight: 700;
+            color: #fff;
+            border: 3px solid transparent;
+            margin-bottom: 10px;
+            user-select: none;
+        }
+
+        .ob-profile-card:hover .ob-profile-avatar { border-color: #fff; }
+        .ob-profile-name { color: #b3b3b3; font-size: 1.05rem; word-break: break-word; }
+        .ob-profile-card:hover .ob-profile-name { color: #fff; }
+
+        .ob-profile-del-btn {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #e50914;
+            color: #fff;
+            border: 2px solid #141414;
+            font-size: 0.9rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            z-index: 5;
+        }
+
+        .ob-profile-add .ob-profile-avatar { background: #2b2b2b; color: #aaa; font-size: 3.8rem; }
+
+        .ob-create-profile-box {
+            background: #1f1f1f;
+            border: 1px solid #333;
+            border-radius: 10px;
+            padding: 24px;
+            max-width: 360px;
+            width: 100%;
+            text-align: left;
+            display: none;
+        }
+
+        .ob-create-profile-box.visible { display: block; }
+        .ob-create-profile-box h3 { margin: 0 0 14px; font-size: 1.2rem; }
+
+        .ob-create-profile-box input[type="text"] {
+            width: 100%;
+            padding: 11px 12px;
+            border-radius: 4px;
+            border: 1px solid #555;
+            background: #141414;
+            color: #fff;
+            font-size: 0.95rem;
+            margin-bottom: 14px;
+            box-sizing: border-box;
+        }
+
+        .ob-color-picker { display: flex; gap: 10px; margin-bottom: 16px; }
+        .ob-color-dot { width: 28px; height: 28px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; }
+        .ob-color-dot.selected { border-color: #fff; transform: scale(1.12); }
+        .ob-create-actions { display: flex; gap: 10px; }
+
+        .ob-btn-gray {
+            flex: 1;
+            background: #333;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            padding: 11px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .header-profile-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 999px;
+            padding: 4px 12px 4px 4px;
+            color: #fff;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            margin-right: 8px;
+        }
+
+        .header-profile-avatar {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .header-account-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 4px;
+            padding: 7px 12px;
+            color: #fff;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            margin-right: 8px;
+        }
+
+        .ob-account-screen { background: #f3f3f3; color: #333; display: flex; flex-direction: column; }
+
+        .ob-account-wrap {
+            max-width: 720px;
+            width: 100%;
+            margin: 34px auto 60px;
+            padding: 0 20px;
+            box-sizing: border-box;
+            text-align: left;
+        }
+
+        .ob-account-wrap h2 { font-size: 2rem; color: #111; margin: 0 0 6px; }
+        .ob-account-sub { color: #666; font-size: 0.92rem; margin: 0 0 24px; }
+
+        .ob-account-card {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            padding: 20px 22px;
+            margin-bottom: 18px;
+        }
+
+        .ob-account-card h3 {
+            margin: 0 0 12px;
+            font-size: 1rem;
+            color: #555;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .ob-account-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .ob-account-row:last-child { border-bottom: none; }
+
+        .ob-badge-active {
+            background: #e6f4ea;
+            color: #137333;
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+        }
+
+        .ob-badge-pending {
+            background: #fef3c7;
+            color: #92400e;
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+        }
+
+        .ob-cancel-notice {
+            background: #fff7ed;
+            border: 1px solid #fed7aa;
+            color: #9a3412;
+            padding: 12px 14px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            margin-top: 12px;
+            display: none;
+            line-height: 1.45;
+        }
+
+        .ob-btn-outline {
+            background: #fff;
+            color: #e50914;
+            border: 1px solid #e50914;
+            border-radius: 4px;
+            padding: 9px 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .ob-btn-dark {
+            background: #222;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            padding: 9px 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .ob-btn-green {
+            background: #137333;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            padding: 9px 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- ================= CONTROL REMOTO VIRTUAL (LADO DERECHO, SOLO CON SESIÓN INICIADA) ================= -->
+    <aside id="tv-remote" class="tv-remote" aria-label="Control remoto virtual">
+        <div class="tv-remote-header">
+            <span class="tv-remote-brand">RENVEX TV</span>
+            <button type="button" class="tv-remote-toggle" id="tv-remote-toggle" title="Minimizar / Mostrar">—</button>
+        </div>
+        <div class="tv-remote-body">
+            <div class="tv-dpad">
+                <div></div>
+                <button type="button" id="tv-up" title="Arriba">▲</button>
+                <div></div>
+                <button type="button" id="tv-left" title="Izquierda">◄</button>
+                <button type="button" id="tv-ok" class="tv-ok" title="OK / Seleccionar">OK</button>
+                <button type="button" id="tv-right" title="Derecha">►</button>
+                <div></div>
+                <button type="button" id="tv-down" title="Abajo">▼</button>
+                <div></div>
+            </div>
+
+            <div class="tv-row-btns">
+                <button type="button" class="tv-btn" id="tv-back" title="Atrás / Cerrar">↩</button>
+                <button type="button" class="tv-btn" id="tv-home" title="Inicio">⌂</button>
+                <button type="button" class="tv-btn" id="tv-movies" title="Películas">🎬</button>
+            </div>
+
+            <div class="tv-row-btns">
+                <button type="button" class="tv-btn" id="tv-search" title="Buscar (abre teclado virtual)">🔍</button>
+                <button type="button" class="tv-btn" id="tv-play" title="Reproducir / Pausar">▶❚❚</button>
+            </div>
+
+            <div class="tv-row-btns">
+                <button type="button" class="tv-btn" id="tv-vol-down" title="Bajar volumen">−</button>
+                <button type="button" class="tv-btn" id="tv-mute" title="Silenciar">🔇</button>
+                <button type="button" class="tv-btn" id="tv-vol-up" title="Subir volumen">+</button>
+            </div>
+
+            <div class="tv-row-btns">
+                <button type="button" class="tv-btn" id="tv-fullscreen" title="Pantalla completa">⛶ Pantalla completa</button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ================= TECLADO VIRTUAL EN PANTALLA ================= -->
+    <div id="tv-keyboard" class="tv-keyboard" aria-label="Teclado virtual">
+        <div class="tv-kb-header">
+            <span id="tv-kb-preview" class="tv-kb-preview"></span>
+            <span style="color:#888;font-size:0.75rem;">Teclado virtual</span>
+        </div>
+        <div id="tv-kb-keys"></div>
+    </div>
+
+    <!-- ================= FLUJO DE BIENVENIDA Y SUSCRIPCIÓN (SOLO MOUSE Y TECLADO) ================= -->
+    <div id="onboarding-flow" class="onboarding-flow">
+
+        <!-- PASO 0: PANTALLA PRINCIPAL DE BIENVENIDA -->
+        <section id="ob-welcome" class="ob-screen ob-welcome active">
+            <div class="ob-bg-grid" id="ob-bg-grid"></div>
+            <div class="ob-bg-overlay"></div>
+
+            <div class="ob-header-dark">
+                <a href="#" class="ob-logo"><span class="ob-logo-text">RENVEX</span></a>
+                <div class="ob-header-right">
+                    <select class="ob-lang" aria-label="Idioma">
+                        <option value="es">Español</option>
+                    </select>
+                    <button type="button" class="ob-btn-red-sm" id="ob-login-btn">Iniciar sesión</button>
+                </div>
+            </div>
+
+            <div class="ob-hero-center">
+                <h1>Películas y series ilimitadas y mucho más</h1>
+                <p class="ob-price">A partir de $5,99. Cancela cuando quieras.</p>
+                <p class="ob-subtitle">¿Quieres ver Renvex ya? Ingresa tu email para crear una cuenta o reiniciar tu membresía.</p>
+                <form class="ob-email-form" id="ob-email-form">
+                    <input type="email" id="ob-email-input" placeholder="Email" required>
+                    <button type="submit" class="ob-btn-red">Comenzar &gt;</button>
+                </form>
+            </div>
+
+            <div class="ob-curve"></div>
+
+            <div class="ob-trending-wrap">
+                <h2>Tendencias</h2>
+                <div class="ob-trending-row" id="ob-trending-row"></div>
+            </div>
+        </section>
+
+        <!-- PASO 2 DE 3: ELIGE TU PLAN (INTRO) -->
+        <section id="ob-step-intro" class="ob-screen ob-light">
+            <div class="ob-header-light">
+                <span class="ob-logo-text">RENVEX</span>
+                <button type="button" class="ob-link-btn" onclick="obGoTo('ob-welcome')">Cerrar sesión</button>
+            </div>
+            <div class="ob-light-center">
+                <div class="ob-check-circle">✓</div>
+                <p class="ob-step-label">Paso <strong>2</strong> de <strong>3</strong></p>
+                <h2>Elige tu plan</h2>
+                <ul class="ob-benefits">
+                    <li><span>✓</span> Sin compromisos; cancela cuando quieras.</li>
+                    <li><span>✓</span> Todo Renvex a un bajo costo.</li>
+                    <li><span>✓</span> Disfruta sin límites en todos tus dispositivos.</li>
+                </ul>
+                <button type="button" class="ob-btn-red-wide" onclick="obGoTo('ob-step-plans')">Siguiente</button>
+            </div>
+        </section>
+
+        <!-- PASO 2 DE 3: SELECCIONA EL PLAN IDEAL PARA TI -->
+        <section id="ob-step-plans" class="ob-screen ob-light">
+            <div class="ob-header-light">
+                <span class="ob-logo-text">RENVEX</span>
+                <button type="button" class="ob-link-btn" onclick="obGoTo('ob-welcome')">Cerrar sesión</button>
+            </div>
+            <div class="ob-plans-wrap">
+                <p class="ob-step-label">Paso <strong>2</strong> de <strong>3</strong></p>
+                <h2>Selecciona el plan ideal para ti</h2>
+
+                <div class="ob-plans-grid">
+                    <div class="ob-plan-card" data-plan="Básico" data-price="$5,99">
+                        <div class="ob-plan-head ob-grad-basic">
+                            <h3>Básico</h3>
+                            <p>720p</p>
+                            <span class="ob-plan-check">✓</span>
+                        </div>
+                        <div class="ob-plan-body">
+                            <div class="ob-plan-row"><small>Precio mensual</small><strong>$5,99</strong></div>
+                            <div class="ob-plan-row"><small>Calidad de audio y video</small><strong>Buena</strong></div>
+                            <div class="ob-plan-row"><small>Resolución</small><strong>720p (HD)</strong></div>
+                            <div class="ob-plan-row"><small>Dispositivos compatibles</small><strong>TV, computadora, celular, tablet</strong></div>
+                            <div class="ob-plan-row"><small>Pantallas simultáneas</small><strong>1</strong></div>
+                            <div class="ob-plan-row"><small>Dispositivos de descarga</small><strong>1</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="ob-plan-card" data-plan="Estándar" data-price="$8,99">
+                        <div class="ob-plan-head ob-grad-standard">
+                            <h3>Estándar</h3>
+                            <p>1080p</p>
+                            <span class="ob-plan-check">✓</span>
+                        </div>
+                        <div class="ob-plan-body">
+                            <div class="ob-plan-row"><small>Precio mensual</small><strong>$8,99</strong></div>
+                            <div class="ob-plan-row"><small>Calidad de audio y video</small><strong>Excelente</strong></div>
+                            <div class="ob-plan-row"><small>Resolución</small><strong>1080p (Full HD)</strong></div>
+                            <div class="ob-plan-row"><small>Dispositivos compatibles</small><strong>TV, computadora, celular, tablet</strong></div>
+                            <div class="ob-plan-row"><small>Pantallas simultáneas</small><strong>2</strong></div>
+                            <div class="ob-plan-row"><small>Dispositivos de descarga</small><strong>2</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="ob-plan-card selected" data-plan="Premium" data-price="$11,99">
+                        <div class="ob-popular-badge">Más popular</div>
+                        <div class="ob-plan-head ob-grad-premium">
+                            <h3>Premium</h3>
+                            <p>4K + HDR</p>
+                            <span class="ob-plan-check">✓</span>
+                        </div>
+                        <div class="ob-plan-body">
+                            <div class="ob-plan-row"><small>Precio mensual</small><strong>$11,99</strong></div>
+                            <div class="ob-plan-row"><small>Calidad de audio y video</small><strong>Óptima</strong></div>
+                            <div class="ob-plan-row"><small>Resolución</small><strong>4K (Ultra HD) + HDR</strong></div>
+                            <div class="ob-plan-row"><small>Audio espacial</small><strong>Incluido</strong></div>
+                            <div class="ob-plan-row"><small>Pantallas simultáneas</small><strong>4</strong></div>
+                            <div class="ob-plan-row"><small>Dispositivos de descarga</small><strong>6</strong></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ob-plans-action">
+                    <button type="button" class="ob-btn-red-wide" onclick="obGoTo('ob-step-pay-method')">Siguiente</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- PASO 3 DE 3: ELIGE CÓMO QUIERES PAGAR -->
+        <section id="ob-step-pay-method" class="ob-screen ob-light">
+            <div class="ob-header-light">
+                <span class="ob-logo-text">RENVEX</span>
+                <button type="button" class="ob-link-btn" onclick="obGoTo('ob-welcome')">Cerrar sesión</button>
+            </div>
+            <div class="ob-light-center">
+                <div class="ob-lock-circle">🔒</div>
+                <p class="ob-step-label">Paso <strong>3</strong> de <strong>3</strong></p>
+                <h2>Elige cómo quieres pagar</h2>
+                <p class="ob-pay-desc">Tu forma de pago está encriptada y puedes cambiarla cuando quieras.<br><strong>Transacciones seguras y confiables. Cancela fácilmente online.</strong></p>
+
+                <button type="button" class="ob-pay-option" onclick="obGoTo('ob-step-card')">
+                    <div>
+                        <span class="ob-pay-title">Tarjeta de crédito o débito</span>
+                        <div class="ob-card-badges">
+                            <span>VISA</span><span>DISCOVER</span><span>MC</span><span>AMEX</span>
+                        </div>
+                    </div>
+                    <span class="ob-pay-arrow">&rsaquo;</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- PASO 3 DE 3: CONFIGURA TU TARJETA -->
+        <section id="ob-step-card" class="ob-screen ob-light">
+            <div class="ob-header-light">
+                <span class="ob-logo-text">RENVEX</span>
+                <button type="button" class="ob-link-btn" onclick="obGoTo('ob-welcome')">Cerrar sesión</button>
+            </div>
+            <div class="ob-light-center ob-card-form-wrap">
+                <button type="button" class="ob-back-link" onclick="obGoTo('ob-step-pay-method')">&lt; Cambiar forma de pago</button>
+                <p class="ob-step-label">Paso <strong>3</strong> de <strong>3</strong></p>
+                <h2>Configura tu tarjeta de crédito o débito</h2>
+                <div class="ob-card-badges" style="margin-bottom:14px;">
+                    <span>VISA</span><span>DISCOVER</span><span>MC</span><span>AMEX</span>
+                </div>
+
+                <form id="ob-card-form" class="ob-card-form" novalidate>
+                    <input type="text" id="ob-card-number" placeholder="Número de tarjeta" maxlength="19" inputmode="numeric" required>
+                    <p class="ob-error-msg" id="ob-card-error">Ingrese un número de tarjeta válido (16 dígitos).</p>
+
+                    <div class="ob-card-row">
+                        <div>
+                            <input type="text" id="ob-card-exp" placeholder="MM/AA" maxlength="5" inputmode="numeric" required>
+                            <p class="ob-error-msg" id="ob-exp-error">Ingrese un valor válido</p>
+                        </div>
+                        <div>
+                            <input type="text" id="ob-card-cvv" placeholder="CVV" maxlength="4" inputmode="numeric" required>
+                        </div>
+                    </div>
+
+                    <input type="text" id="ob-card-name" placeholder="Nombre en la tarjeta" required>
+
+                    <div class="ob-selected-plan-box">
+                        <div>
+                            <strong id="ob-summary-price">$11,99 al mes</strong>
+                            <small id="ob-summary-name">Premium</small>
+                        </div>
+                        <button type="button" class="ob-change-link" onclick="obGoTo('ob-step-plans')">Cambiar</button>
+                    </div>
+
+                    <label class="ob-accept">
+                        <input type="checkbox" id="ob-accept-check" required>
+                        <span>Acepto los Términos de uso y la Política de privacidad (modo demostración offline).</span>
+                    </label>
+
+                    <button type="submit" class="ob-btn-red-wide" id="ob-card-submit-btn">Iniciar membresía</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- PANTALLA: CREA UNA CONTRASEÑA -->
+        <section id="ob-step-create-pass" class="ob-screen ob-light">
+            <div class="ob-header-light">
+                <span class="ob-logo-text">RENVEX</span>
+                <button type="button" class="ob-link-btn" onclick="obGoTo('ob-welcome')">Cerrar sesión</button>
+            </div>
+            <div class="ob-light-center ob-card-form-wrap">
+                <div class="ob-check-circle">✓</div>
+                <p class="ob-step-label">¡Suscripción activada!</p>
+                <h2>Crea una contraseña</h2>
+                <p class="ob-pay-desc" style="text-align:left;">Usa el correo <strong id="ob-created-email">tu correo</strong> y crea una contraseña para iniciar sesión en Renvex.</p>
+
+                <form id="ob-create-pass-form" class="ob-card-form">
+                    <input type="password" id="ob-new-pass" placeholder="Nueva contraseña (mín. 4 caracteres)" minlength="4" required>
+                    <input type="password" id="ob-confirm-pass" placeholder="Confirma tu contraseña" minlength="4" required>
+                    <p class="ob-error-msg" id="ob-pass-error">Las contraseñas no coinciden.</p>
+                    <button type="submit" class="ob-btn-red-wide">Guardar y continuar</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- PANTALLA: INICIAR SESIÓN -->
+        <section id="ob-step-login" class="ob-screen ob-light">
+            <div class="ob-header-light">
+                <span class="ob-logo-text">RENVEX</span>
+                <button type="button" class="ob-link-btn" onclick="obGoTo('ob-welcome')">Volver</button>
+            </div>
+            <div class="ob-light-center ob-card-form-wrap">
+                <button type="button" class="ob-back-link" onclick="obGoTo('ob-welcome')">&lt; Volver al inicio</button>
+                <h2>Iniciar sesión</h2>
+                <p class="ob-pay-desc" style="text-align:left;">Ingresa tus datos para acceder al catálogo de Renvex.</p>
+
+                <form id="ob-final-login-form" class="ob-card-form">
+                    <input type="email" id="ob-login-email" placeholder="Correo electrónico" required>
+                    <input type="password" id="ob-login-pass" placeholder="Contraseña" required>
+                    <p class="ob-error-msg" id="ob-login-error">Correo o contraseña incorrectos.</p>
+                    <button type="submit" class="ob-btn-red-wide">Iniciar sesión</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- PERFILES DE REPRODUCCIÓN -->
+        <section id="ob-step-profiles" class="ob-screen ob-profiles-screen">
+            <h2 class="ob-profiles-title">¿Quién está viendo ahora?</h2>
+            <div class="ob-profiles-grid" id="ob-profiles-grid"></div>
+            <div class="ob-create-profile-box" id="ob-create-profile-box">
+                <h3>Crear nuevo perfil</h3>
+                <input type="text" id="ob-new-profile-name" placeholder="Nombre del perfil" maxlength="16">
+                <div class="ob-color-picker" id="ob-color-picker">
+                    <span class="ob-color-dot selected" data-color="#e50914" style="background:#e50914;"></span>
+                    <span class="ob-color-dot" data-color="#1f6feb" style="background:#1f6feb;"></span>
+                    <span class="ob-color-dot" data-color="#2ea043" style="background:#2ea043;"></span>
+                    <span class="ob-color-dot" data-color="#8957e5" style="background:#8957e5;"></span>
+                    <span class="ob-color-dot" data-color="#d29922" style="background:#d29922;"></span>
+                </div>
+                <div class="ob-create-actions">
+                    <button type="button" class="ob-btn-red-sm" style="flex:1;padding:11px;" id="ob-save-profile-btn">Guardar</button>
+                    <button type="button" class="ob-btn-gray" id="ob-cancel-profile-btn">Cancelar</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- MI CUENTA Y SUSCRIPCIÓN -->
+        <section id="ob-step-account" class="ob-screen ob-account-screen">
+            <div class="ob-header-light">
+                <span class="ob-logo-text">RENVEX</span>
+                <button type="button" class="ob-link-btn" id="ob-account-close-btn">← Volver al catálogo</button>
+            </div>
+            <div class="ob-account-wrap">
+                <h2>Cuenta</h2>
+                <p class="ob-account-sub">Administra tu cuenta, tu plan y tu suscripción.</p>
+
+                <div class="ob-account-card">
+                    <h3>Datos de la cuenta</h3>
+                    <div class="ob-account-row">
+                        <div>
+                            <strong id="acc-email-val">usuario@correo.com</strong>
+                            <small style="display:block;color:#666;">Correo electrónico registrado</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ob-account-card">
+                    <h3>Plan y suscripción</h3>
+                    <div class="ob-account-row">
+                        <div>
+                            <strong id="acc-plan-name">Premium</strong>
+                            <small id="acc-plan-price" style="display:block;color:#666;">$11,99 al mes</small>
+                            <small id="acc-billing-date" style="display:block;color:#666;margin-top:4px;"></small>
+                        </div>
+                        <span class="ob-badge-active" id="acc-plan-status">Activa</span>
+                    </div>
+
+                    <div id="acc-cancel-notice" class="ob-cancel-notice"></div>
+
+                    <div class="ob-account-row">
+                        <button type="button" class="ob-btn-dark" id="acc-change-plan-btn">Cambiar plan</button>
+                        <button type="button" class="ob-btn-outline" id="acc-cancel-sub-btn">Cancelar suscripción</button>
+                        <button type="button" class="ob-btn-green" id="acc-reactivate-sub-btn" style="display:none;">Reactivar suscripción</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- ================= ENCABEZADO / BARRA SUPERIOR DE RENVEX ================= -->
+    <header class="header">
+        <a href="#" class="logo">
+            <span class="logo-icon" aria-hidden="true">
+                <svg viewBox="0 0 32 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M16 0L31.5 9V27L16 36L0.5 27V9L16 0Z" fill="#e50914" />
+                    <path d="M13 11L22 18L13 25V11Z" fill="#fff" />
+                </svg>
+            </span>
+            <span class="logo-text">Renvex</span>
+        </a>
+
+        <nav class="nav" aria-label="Navegación principal">
+            <ul class="nav-list">
+                <li><a href="#" class="nav-link active">Inicio</a></li>
+                <li><a href="Movies.html" class="nav-link">Películas</a></li>
+            </ul>
+        </nav>
+
+        <div class="header-actions">
+            <div class="renvex-search">
+                <input type="text" id="renvex-search-input" placeholder="Buscar película..." autocomplete="off">
+                <button id="renvex-search-btn" type="button" aria-label="Buscar">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="7" />
+                        <path d="M20 20L16 16" />
+                    </svg>
+                </button>
+                <div id="renvex-search-results" class="renvex-search-results"></div>
+            </div>
+
+            <button type="button" class="header-profile-chip" id="header-profile-chip" style="display:none;" title="Cambiar perfil de reproducción">
+                <span class="header-profile-avatar" id="header-profile-avatar">U</span>
+                <span id="header-profile-name">Perfil</span>
+            </button>
+
+            <button type="button" class="header-account-btn" id="header-account-btn" style="display:none;" title="Administrar cuenta y suscripción">Cuenta</button>
+
+            <button type="button" class="sign-in-btn" id="main-logout-btn">Cerrar sesión</button>
+            <button type="button" class="hamburger" id="hamburger" aria-label="Abrir menú" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ================= CONTENIDO PRINCIPAL ================= -->
+    <main class="main">
+        <section class="hero" id="hero">
+            <div class="hero-bg" id="hero-bg"></div>
+            <div class="hero-overlay"></div>
+
+            <div class="hero-content" id="hero-content">
+                <span class="hero-badge">Tendencias actuales</span>
+                <h1 class="hero-title" id="hero-title">Cargando...</h1>
+                <div class="hero-meta" id="hero-meta"></div>
+                <p class="hero-desc" id="hero-desc"></p>
+                <div class="hero-actions">
+                    <button type="button" class="btn btn-watch">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M8 5v14l11-7z" />
+                        </svg>
+                        Ver ahora
+                    </button>
+                    <button type="button" class="btn btn-info">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10" />
+                            <path d="M12 16v-4M12 8h.01" />
+                        </svg>
+                        Más información
+                    </button>
+                </div>
+            </div>
+
+            <button type="button" class="hero-nav hero-nav--prev" id="hero-prev" aria-label="Diapositiva anterior">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M15 18l-6-6 6-6" />
+                </svg>
+            </button>
+
+            <button type="button" class="hero-nav hero-nav--next" id="hero-next" aria-label="Siguiente diapositiva">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M9 18l6-6-6-6" />
+                </svg>
+            </button>
+
+            <div class="hero-dots" id="hero-dots"></div>
+        </section>
+
+        <section class="section">
+            <div class="section-header">
+                <h2 class="section-title">Películas populares</h2>
+                <a href="Movies.html" class="view-all">Ver todo</a>
+            </div>
+            <div class="movie-grid" id="popular-movies"></div>
+        </section>
+
+        <section class="section">
+            <div class="section-header">
+                <h2 class="section-title">Nuevos lanzamientos</h2>
+                <a href="Movies.html" class="view-all">Ver todo</a>
+            </div>
+            <div class="movie-grid" id="new-releases"></div>
+        </section>
+
+        <section class="section">
+            <div class="section-header">
+                <h2 class="section-title">Mejor valoradas</h2>
+                <a href="Movies.html" class="view-all">Ver todo</a>
+            </div>
+            <div class="movie-grid" id="top-rated"></div>
+        </section>
+
+        <section class="section section--genres">
+            <div class="section-header">
+                <h2 class="section-title">Géneros</h2>
+                <a href="Movies.html" class="view-all">Ver todo</a>
+            </div>
+            <div class="genre-tags" id="genre-tags"></div>
+        </section>
+    </main>
+
+    <!-- ================= POPUP DE DETALLES Y VIDEO .MP4 ================= -->
+    <div class="overlay" id="movie-overlay">
+        <div class="popup" id="movie-popup">
+            <button class="close-btn" id="popup-close">✕</button>
+
+            <div class="popup-top">
+                <div class="popup-left">
+                    <div class="popup-poster-wrap">
+                        <img src="" alt="" class="popup-poster" id="popup-poster">
+                        <div class="popup-poster-overlay"></div>
+                        <div class="popup-poster-text">
+                            <p class="popup-director-label" id="popup-director-label"></p>
+                            <h2 class="popup-title" id="popup-title"></h2>
+                            <p class="popup-tagline" id="popup-tagline"></p>
+                            <p class="popup-directed-by" id="popup-directed-by"></p>
+                        </div>
+                    </div>
+
+                    <div class="popup-left-info">
+                        <div class="popup-chips" id="popup-chips"></div>
+                        <p class="popup-genres" id="popup-genres"></p>
+                        <p class="popup-overview" id="popup-overview"></p>
+
+                        <div class="popup-action-btns">
+                            <button class="watchlist-btn" id="popup-watchlist">+ Mi lista</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="popup-right">
+                    <div class="popup-trailer-box">
+                        <div id="popup-trailer" class="popup-trailer-inner"></div>
+                    </div>
+
+                    <div class="popup-cast-details">
+                        <div class="popup-cast-col">
+                            <p class="popup-col-label">REPARTO</p>
+                            <div class="popup-cast-grid" id="popup-cast"></div>
+                        </div>
+
+                        <div class="popup-details-col">
+                            <p class="popup-col-label">DETALLES</p>
+                            <div class="popup-details-grid" id="popup-details-grid"></div>
+                            <div class="popup-details-grid" id="popup-extra-details"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="popup-stats" style="display:none;"></div>
+
+            <div class="popup-bottom-banner">
+                <img src="" alt="" class="popup-bottom-bg" id="popup-bottom-bg">
+                <div class="popup-bottom-overlay"></div>
+                <div class="popup-bottom-content" id="popup-bottom-content"></div>
+            </div>
+
+            <div class="popup-similar-wrap">
+                <div class="popup-section-header">
+                    <span class="popup-section-title">Películas similares</span>
+                    <a href="Movies.html" class="popup-view-all">Ver todo</a>
+                </div>
+                <div class="popup-similar-grid" id="popup-similar"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= FOOTER ================= -->
+    <footer class="footer">
+        <div class="footer-grid">
+            <div class="footer-brand">
+                <a href="#" class="logo footer-logo">
+                    <span class="logo-icon" aria-hidden="true">
+                        <svg viewBox="0 0 32 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M16 0L31.5 9V27L16 36L0.5 27V9L16 0Z" fill="#e50914" />
+                            <path d="M13 11L22 18L13 25V11Z" fill="#fff" />
+                        </svg>
+                    </span>
+                    <span class="logo-text">Renvex</span>
+                </a>
+                <p class="footer-desc">Tu destino definitivo para ver en streaming las últimas películas y series. Disfruta en calidad HD.</p>
+            </div>
+            <div class="footer-col">
+                <h3 class="footer-heading">Enlaces rápidos</h3>
+                <ul class="footer-links">
+                    <li><a href="#">Inicio</a></li>
+                    <li><a href="Movies.html">Películas</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h3 class="footer-heading">Géneros</h3>
+                <ul class="footer-links">
+                    <li><a href="#">Acción</a></li>
+                    <li><a href="#">Comedia</a></li>
+                    <li><a href="#">Drama</a></li>
+                    <li><a href="#">Terror</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h3 class="footer-heading">Soporte</h3>
+                <ul class="footer-links">
+                    <li><a href="#">Centro de ayuda</a></li>
+                    <li><a href="#">Condiciones de uso</a></li>
+                    <li><a href="#">Privacidad</a></li>
+                </ul>
+            </div>
+            <div class="footer-col footer-newsletter">
+                <h3 class="footer-heading">Boletín</h3>
+                <p class="footer-desc">Suscríbete para recibir novedades.</p>
+                <form class="newsletter-form">
+                    <input type="email" class="newsletter-input" placeholder="Introduce tu correo electrónico">
+                    <button type="submit" class="newsletter-btn">Suscribirse</button>
+                </form>
+            </div>
+        </div>
+        <p class="footer-copyright">© 2026 Renvex. Todos los derechos reservados.</p>
+    </footer>
+
+    <!-- ================= ARCHIVOS JAVASCRIPT EXTERNOS ================= -->
+    <script src="js/datos.js"></script>
+    <script src="js/popup.js"></script>
+    <script src="js/script.js"></script>
+
+    <!-- ================= LÓGICA INTEGRADA ================= -->
+    <script>
+        function isTvModeActive() {
+            var flow = document.getElementById("onboarding-flow");
+            var isLogged = localStorage.getItem("renvex_onboarded") === "true";
+            var onboardingHidden = !flow || flow.classList.contains("hidden");
+            return isLogged && onboardingHidden;
+        }
+
+        function updateRemoteVisibility() {
+            var remote = document.getElementById("tv-remote");
+            var kb = document.getElementById("tv-keyboard");
+            if (!remote) return;
+            if (isTvModeActive()) {
+                remote.classList.add("visible");
+                document.body.classList.add("tv-mode-locked");
+            } else {
+                remote.classList.remove("visible");
+                document.body.classList.remove("tv-mode-locked");
+                document.body.classList.remove("video-is-fullscreen");
+                if (kb) kb.classList.remove("active");
+                var focused = document.querySelector(".tv-remote-focus");
+                if (focused) focused.classList.remove("tv-remote-focus");
+            }
+        }
+        window.updateRemoteVisibility = updateRemoteVisibility;
+
+        // Bloquear teclado físico y ratón cuando el modo TV está activo
+        document.addEventListener("keydown", function (e) {
+            if (isTvModeActive()) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        }, true);
+
+        document.addEventListener("mousedown", function (e) {
+            if (!isTvModeActive()) return;
+            if (e.target.closest("#tv-remote") || e.target.closest("#tv-keyboard")) return;
+            e.preventDefault();
+            e.stopPropagation();
+        }, true);
+
+        document.addEventListener("wheel", function (e) {
+            if (!isTvModeActive()) return;
+            e.preventDefault();
+        }, { passive: false, capture: true });
+
+        function obGoTo(screenId) {
+            var emailInput = document.getElementById("ob-email-input");
+            var hasEmail = (emailInput && emailInput.value.trim().includes("@")) ||
+                           (localStorage.getItem("renvex_user_email") || "").includes("@");
+
+            if ((screenId === "ob-step-intro" || screenId === "ob-step-plans" || screenId === "ob-step-pay-method" || screenId === "ob-step-card") && !hasEmail) {
+                if (emailInput) {
+                    emailInput.focus();
+                    emailInput.style.borderColor = "#e50914";
+                }
+                return;
+            }
+
+            document.querySelectorAll(".ob-screen").forEach(function (s) {
+                s.classList.remove("active");
+            });
+            var target = document.getElementById(screenId);
+            if (target) {
+                target.classList.add("active");
+                target.scrollTop = 0;
+            }
+            updateRemoteVisibility();
+        }
+        window.obGoTo = obGoTo;
+
+        function formatSpanishDate(dateObj) {
+            return dateObj.toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
+        }
+
+        function getSubscriptionEndDate() {
+            var savedEnd = localStorage.getItem("renvex_sub_end");
+            if (savedEnd) {
+                var d = new Date(savedEnd);
+                if (!isNaN(d.getTime())) return d;
+            }
+            var now = new Date();
+            var nextMonth = new Date(now);
+            nextMonth.setMonth(nextMonth.getMonth() + 1);
+            localStorage.setItem("renvex_sub_start", now.toISOString());
+            localStorage.setItem("renvex_sub_end", nextMonth.toISOString());
+            return nextMonth;
+        }
+
+        // Inicializar onboarding
+        (function () {
+            var flow = document.getElementById("onboarding-flow");
+            if (!flow) return;
+
+            if (localStorage.getItem("renvex_onboarded") === "true") {
+                flow.classList.add("hidden");
+            }
+            updateRemoteVisibility();
+
+            var logoutBtn = document.getElementById("main-logout-btn");
+            if (logoutBtn) {
+                logoutBtn.addEventListener("click", function () {
+                    localStorage.removeItem("renvex_onboarded");
+                    localStorage.removeItem("renvex_active_profile");
+                    flow.classList.remove("hidden");
+                    obGoTo("ob-welcome");
+                    updateHeaderProfile();
+                    updateRemoteVisibility();
+                });
+            }
+
+            var bgGrid = document.getElementById("ob-bg-grid");
+            var trendRow = document.getElementById("ob-trending-row");
+            var posterBase = "https://image.tmdb.org/t/p/w500";
+
+            if (typeof RENVEX_DATA !== "undefined") {
+                var all = [].concat(
+                    RENVEX_DATA.trending || [],
+                    RENVEX_DATA.popular || [],
+                    RENVEX_DATA.nowPlaying || [],
+                    RENVEX_DATA.topRated || []
+                );
+                if (bgGrid) {
+                    bgGrid.innerHTML = all.slice(0, 18).map(function (m) {
+                        return '<img src="' + posterBase + m.poster_path + '" alt="' + (m.title || '') + '">';
+                    }).join("");
+                }
+                if (trendRow) {
+                    trendRow.innerHTML = (RENVEX_DATA.trending || []).slice(0, 7).map(function (m, i) {
+                        return '<div class="ob-trend-card"><span class="ob-trend-num">' + (i + 1) + '</span><img src="' + posterBase + m.poster_path + '" alt="' + (m.title || '') + '"></div>';
+                    }).join("");
+                }
+            }
+
+            var loginBtn = document.getElementById("ob-login-btn");
+            if (loginBtn) {
+                loginBtn.addEventListener("click", function () {
+                    var loginMail = document.getElementById("ob-login-email");
+                    var savedMail = localStorage.getItem("renvex_user_email");
+                    if (loginMail && savedMail) loginMail.value = savedMail;
+                    obGoTo("ob-step-login");
+                });
+            }
+
+            var emailForm = document.getElementById("ob-email-form");
+            if (emailForm) {
+                emailForm.addEventListener("submit", function (e) {
+                    e.preventDefault();
+                    var mail = document.getElementById("ob-email-input").value.trim();
+                    if (mail) {
+                        localStorage.setItem("renvex_user_email", mail);
+                        var createdEl = document.getElementById("ob-created-email");
+                        if (createdEl) createdEl.innerText = mail;
+                    }
+                    obGoTo("ob-step-intro");
+                });
+            }
+
+            document.querySelectorAll(".ob-plan-card").forEach(function (card) {
+                card.addEventListener("click", function () {
+                    document.querySelectorAll(".ob-plan-card").forEach(function (c) { c.classList.remove("selected"); });
+                    card.classList.add("selected");
+                    document.getElementById("ob-summary-price").innerText = card.dataset.price + " al mes";
+                    document.getElementById("ob-summary-name").innerText = card.dataset.plan;
+                    localStorage.setItem("renvex_plan_name", card.dataset.plan);
+                    localStorage.setItem("renvex_plan_price", card.dataset.price + " al mes");
+                });
+            });
+
+            var cardNumInput = document.getElementById("ob-card-number");
+            var cardErr = document.getElementById("ob-card-error");
+            if (cardNumInput) {
+                cardNumInput.addEventListener("input", function (e) {
+                    var digits = e.target.value.replace(/\D/g, "").slice(0, 16);
+                    var formatted = digits.match(/.{1,4}/g);
+                    e.target.value = formatted ? formatted.join(" ") : "";
+                    cardNumInput.classList.remove("ob-input-error");
+                    if (cardErr) cardErr.classList.remove("visible");
+                });
+            }
+
+            var cardExpInput = document.getElementById("ob-card-exp");
+            var expErr = document.getElementById("ob-exp-error");
+            function isValidExpiry(val) {
+                if (!/^\d{2}\/\d{2}$/.test(val)) return false;
+                var parts = val.split("/");
+                var month = parseInt(parts[0], 10);
+                var year = parseInt("20" + parts[1], 10);
+                if (month < 1 || month > 12) return false;
+                var now = new Date();
+                if (year < now.getFullYear() || (year === now.getFullYear() && month < (now.getMonth() + 1))) return false;
+                return true;
+            }
+            if (cardExpInput) {
+                cardExpInput.addEventListener("input", function (e) {
+                    var digits = e.target.value.replace(/\D/g, "").slice(0, 4);
+                    e.target.value = digits.length >= 3 ? digits.slice(0, 2) + "/" + digits.slice(2) : digits;
+                    cardExpInput.classList.remove("ob-input-error");
+                    if (expErr) expErr.classList.remove("visible");
+                });
+            }
+
+            var cvvInput = document.getElementById("ob-card-cvv");
+            if (cvvInput) {
+                cvvInput.addEventListener("input", function (e) { e.target.value = e.target.value.replace(/\D/g, "").slice(0, 4); });
+            }
+
+            var cardForm = document.getElementById("ob-card-form");
+            if (cardForm) {
+                cardForm.addEventListener("submit", function (e) {
+                    e.preventDefault();
+                    var valid = true;
+                    if ((cardNumInput.value || "").replace(/\D/g, "").length !== 16) {
+                        cardNumInput.classList.add("ob-input-error");
+                        if (cardErr) cardErr.classList.add("visible");
+                        valid = false;
+                    }
+                    if (!isValidExpiry(cardExpInput.value)) {
+                        cardExpInput.classList.add("ob-input-error");
+                        if (expErr) expErr.classList.add("visible");
+                        valid = false;
+                    }
+                    if (!document.getElementById("ob-card-name").value.trim() || !document.getElementById("ob-accept-check").checked) {
+                        valid = false;
+                    }
+                    if (!valid) return;
+
+                    var startDate = new Date();
+                    var endDate = new Date(startDate);
+                    endDate.setMonth(endDate.getMonth() + 1);
+                    localStorage.setItem("renvex_sub_start", startDate.toISOString());
+                    localStorage.setItem("renvex_sub_end", endDate.toISOString());
+                    localStorage.setItem("renvex_sub_canceled", "false");
+
+                    if (localStorage.getItem("renvex_user_pass") || localStorage.getItem("renvex_onboarded") === "true") {
+                        localStorage.setItem("renvex_onboarded", "true");
+                        refreshAccountUI();
+                        obGoTo("ob-step-account");
+                        return;
+                    }
+                    document.getElementById("ob-created-email").innerText = localStorage.getItem("renvex_user_email") || "tu correo";
+                    obGoTo("ob-step-create-pass");
+                });
+            }
+
+            var createPassForm = document.getElementById("ob-create-pass-form");
+            if (createPassForm) {
+                createPassForm.addEventListener("submit", function (e) {
+                    e.preventDefault();
+                    var p1 = document.getElementById("ob-new-pass").value;
+                    var p2 = document.getElementById("ob-confirm-pass").value;
+                    var passErr = document.getElementById("ob-pass-error");
+                    if (p1 !== p2) { if (passErr) passErr.classList.add("visible"); return; }
+                    if (passErr) passErr.classList.remove("visible");
+                    localStorage.setItem("renvex_user_pass", p1);
+                    document.getElementById("ob-login-email").value = localStorage.getItem("renvex_user_email") || "";
+                    obGoTo("ob-step-login");
+                });
+            }
+
+            function getProfiles() {
+                try {
+                    var list = JSON.parse(localStorage.getItem("renvex_profiles") || "[]");
+                    if (Array.isArray(list) && list.length > 0) return list;
+                } catch (e) {}
+                var defaultName = (localStorage.getItem("renvex_user_email") || "Principal").split("@")[0].slice(0, 14) || "Principal";
+                var initial = [{ id: "p1", name: defaultName, color: "#e50914" }];
+                localStorage.setItem("renvex_profiles", JSON.stringify(initial));
+                return initial;
+            }
+
+            function updateHeaderProfile() {
+                var chip = document.getElementById("header-profile-chip");
+                var avatar = document.getElementById("header-profile-avatar");
+                var nameEl = document.getElementById("header-profile-name");
+                var accBtn = document.getElementById("header-account-btn");
+                var isLogged = localStorage.getItem("renvex_onboarded") === "true";
+                if (accBtn) accBtn.style.display = isLogged ? "inline-flex" : "none";
+                if (!chip || !avatar || !nameEl) return;
+                try {
+                    var active = JSON.parse(localStorage.getItem("renvex_active_profile") || "null");
+                    if (active && isLogged) {
+                        chip.style.display = "inline-flex";
+                        avatar.style.background = active.color || "#e50914";
+                        avatar.innerText = (active.name || "U").charAt(0).toUpperCase();
+                        nameEl.innerText = active.name || "Perfil";
+                    } else chip.style.display = "none";
+                } catch (e) { chip.style.display = "none"; }
+            }
+
+            function renderProfiles() {
+                var grid = document.getElementById("ob-profiles-grid");
+                if (!grid) return;
+                var profiles = getProfiles();
+                var canDelete = profiles.length > 1;
+                var html = profiles.map(function (p) {
+                    var delBtn = canDelete ? '<button type="button" class="ob-profile-del-btn" data-del-id="' + p.id + '" title="Eliminar perfil">✕</button>' : '';
+                    return '<div class="ob-profile-card" data-pid="' + p.id + '">' + delBtn + '<div class="ob-profile-avatar" style="background:' + p.color + ';">' + (p.name || "U").charAt(0).toUpperCase() + '</div><div class="ob-profile-name">' + p.name + '</div></div>';
+                }).join("");
+                if (profiles.length < 5) {
+                    html += '<div class="ob-profile-card ob-profile-add" id="ob-add-profile-card"><div class="ob-profile-avatar">+</div><div class="ob-profile-name">Agregar perfil</div></div>';
+                }
+                grid.innerHTML = html;
+
+                grid.querySelectorAll(".ob-profile-del-btn").forEach(function (btn) {
+                    btn.addEventListener("click", function (e) {
+                        e.stopPropagation();
+                        var delId = btn.dataset.delId;
+                        var target = profiles.find(function (x) { return x.id === delId; });
+                        if (target && confirm('¿Seguro que deseas eliminar el perfil "' + target.name + '"?')) {
+                            var updated = profiles.filter(function (x) { return x.id !== delId; });
+                            localStorage.setItem("renvex_profiles", JSON.stringify(updated));
+                            updateHeaderProfile();
+                            renderProfiles();
+                        }
+                    });
+                });
+
+                grid.querySelectorAll(".ob-profile-card[data-pid]").forEach(function (card) {
+                    card.addEventListener("click", function () {
+                        var chosen = profiles.find(function (x) { return x.id === card.dataset.pid; });
+                        if (chosen) {
+                            localStorage.setItem("renvex_active_profile", JSON.stringify(chosen));
+                            localStorage.setItem("renvex_onboarded", "true");
+                            flow.classList.add("hidden");
+                            updateHeaderProfile();
+                            updateRemoteVisibility();
+                        }
+                    });
+                });
+
+                var addCard = document.getElementById("ob-add-profile-card");
+                if (addCard) {
+                    addCard.addEventListener("click", function () {
+                        document.getElementById("ob-create-profile-box").classList.add("visible");
+                        document.getElementById("ob-new-profile-name").focus();
+                    });
+                }
+            }
+
+            var selectedColor = "#e50914";
+            document.querySelectorAll(".ob-color-dot").forEach(function (dot) {
+                dot.addEventListener("click", function () {
+                    document.querySelectorAll(".ob-color-dot").forEach(function (d) { d.classList.remove("selected"); });
+                    dot.classList.add("selected");
+                    selectedColor = dot.dataset.color;
+                });
+            });
+
+            document.getElementById("ob-save-profile-btn").addEventListener("click", function () {
+                var nameInput = document.getElementById("ob-new-profile-name");
+                var newName = (nameInput.value || "").trim();
+                if (!newName) { nameInput.focus(); return; }
+                var profiles = getProfiles();
+                profiles.push({ id: "p_" + Date.now(), name: newName, color: selectedColor });
+                localStorage.setItem("renvex_profiles", JSON.stringify(profiles));
+                nameInput.value = "";
+                document.getElementById("ob-create-profile-box").classList.remove("visible");
+                renderProfiles();
+            });
+
+            document.getElementById("ob-cancel-profile-btn").addEventListener("click", function () {
+                document.getElementById("ob-create-profile-box").classList.remove("visible");
+            });
+
+            document.getElementById("header-profile-chip").addEventListener("click", function () {
+                renderProfiles();
+                flow.classList.remove("hidden");
+                obGoTo("ob-step-profiles");
+            });
+
+            function refreshAccountUI() {
+                var emailVal = localStorage.getItem("renvex_user_email") || "Sin correo";
+                var planName = localStorage.getItem("renvex_plan_name") || "Premium";
+                var planPrice = localStorage.getItem("renvex_plan_price") || "$11,99 al mes";
+                var isCanceled = localStorage.getItem("renvex_sub_canceled") === "true";
+                var endText = formatSpanishDate(getSubscriptionEndDate());
+
+                document.getElementById("acc-email-val").innerText = emailVal;
+                document.getElementById("acc-plan-name").innerText = planName;
+                document.getElementById("acc-plan-price").innerText = planPrice;
+                var statusEl = document.getElementById("acc-plan-status");
+                var billingEl = document.getElementById("acc-billing-date");
+                var noticeEl = document.getElementById("acc-cancel-notice");
+                var cancelBtn = document.getElementById("acc-cancel-sub-btn");
+                var reactivateBtn = document.getElementById("acc-reactivate-sub-btn");
+
+                if (isCanceled) {
+                    statusEl.innerText = "Cancelación programada";
+                    statusEl.className = "ob-badge-pending";
+                    billingEl.innerText = "Acceso válido hasta el " + endText;
+                    noticeEl.style.display = "block";
+                    noticeEl.innerHTML = "<strong>Tu suscripción se cancelará al finalizar el mes.</strong><br>Acceso hasta el <strong>" + endText + "</strong>.";
+                    cancelBtn.style.display = "none";
+                    reactivateBtn.style.display = "inline-block";
+                } else {
+                    statusEl.innerText = "Activa";
+                    statusEl.className = "ob-badge-active";
+                    billingEl.innerText = "Próxima renovación: " + endText;
+                    noticeEl.style.display = "none";
+                    cancelBtn.style.display = "inline-block";
+                    reactivateBtn.style.display = "none";
+                }
+            }
+
+            document.getElementById("header-account-btn").addEventListener("click", function () {
+                refreshAccountUI();
+                flow.classList.remove("hidden");
+                obGoTo("ob-step-account");
+            });
+
+            document.getElementById("ob-account-close-btn").addEventListener("click", function () {
+                flow.classList.add("hidden");
+                updateRemoteVisibility();
+            });
+
+            document.getElementById("acc-change-plan-btn").addEventListener("click", function () {
+                document.getElementById("ob-card-submit-btn").innerText = "Actualizar plan";
+                obGoTo("ob-step-plans");
+            });
+
+            document.getElementById("acc-cancel-sub-btn").addEventListener("click", function () {
+                var endText = formatSpanishDate(getSubscriptionEndDate());
+                if (confirm("¿Deseas cancelar tu suscripción? Mantendrás tu acceso hasta el " + endText + ".")) {
+                    localStorage.setItem("renvex_sub_canceled", "true");
+                    refreshAccountUI();
+                }
+            });
+
+            document.getElementById("acc-reactivate-sub-btn").addEventListener("click", function () {
+                localStorage.setItem("renvex_sub_canceled", "false");
+                refreshAccountUI();
+            });
+
+            updateHeaderProfile();
+            if (localStorage.getItem("renvex_onboarded") === "true") {
+                if (window.location.search.indexOf("cuenta=1") !== -1) {
+                    refreshAccountUI();
+                    flow.classList.remove("hidden");
+                    obGoTo("ob-step-account");
+                } else if (window.location.search.indexOf("perfiles=1") !== -1) {
+                    renderProfiles();
+                    flow.classList.remove("hidden");
+                    obGoTo("ob-step-profiles");
+                }
+            }
+
+            document.getElementById("ob-final-login-form").addEventListener("submit", function (e) {
+                e.preventDefault();
+                var mail = document.getElementById("ob-login-email").value.trim();
+                var pass = document.getElementById("ob-login-pass").value;
+                var loginErr = document.getElementById("ob-login-error");
+                var savedMail = localStorage.getItem("renvex_user_email");
+                var savedPass = localStorage.getItem("renvex_user_pass");
+                if ((savedMail && mail !== savedMail) || (savedPass && pass !== savedPass)) {
+                    if (loginErr) loginErr.classList.add("visible");
+                    return;
+                }
+                if (loginErr) loginErr.classList.remove("visible");
+                localStorage.setItem("renvex_user_email", mail);
+                renderProfiles();
+                obGoTo("ob-step-profiles");
+            });
+        })();
+
+        // Buscador instantáneo y tolerante a similitudes
+        (function () {
+            var input = document.getElementById("renvex-search-input");
+            var btn = document.getElementById("renvex-search-btn");
+            var resultsBox = document.getElementById("renvex-search-results");
+            if (!input || !btn || !resultsBox || typeof RENVEX_DATA === "undefined") return;
+
+            var posterBase = "https://image.tmdb.org/t/p/w500";
+            var uniqueMovies = [];
+            var seen = new Set();
+
+            [].concat(
+                RENVEX_DATA.trending || [],
+                RENVEX_DATA.popular || [],
+                RENVEX_DATA.nowPlaying || [],
+                RENVEX_DATA.topRated || []
+            ).forEach(function (m) {
+                if (m && !seen.has(Number(m.id))) {
+                    seen.add(Number(m.id));
+                    uniqueMovies.push(m);
+                }
+            });
+
+            function normalizeText(str) {
+                return (str || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+            }
+
+            function runSearch() {
+                var q = normalizeText(input.value);
+                if (!q) {
+                    resultsBox.classList.remove("active");
+                    resultsBox.innerHTML = "";
+                    return;
+                }
+                var queryWords = q.split(/\s+/).filter(Boolean);
+                var matches = uniqueMovies.filter(function (m) {
+                    var title = normalizeText(m.title);
+                    var origTitle = normalizeText(m.original_title);
+                    var overview = normalizeText(m.overview);
+                    var combined = title + " " + origTitle + " " + overview;
+                    if (title.includes(q) || origTitle.includes(q) || overview.includes(q)) return true;
+                    return queryWords.every(function (word) { return combined.includes(word); });
+                });
+
+                if (matches.length === 0) {
+                    resultsBox.innerHTML = '<div class="renvex-search-empty">No hay resultados</div>';
+                } else {
+                    resultsBox.innerHTML = matches.map(function (m) {
+                        var year = m.release_date ? m.release_date.slice(0, 4) : "N/A";
+                        var poster = m.poster_path ? (posterBase + m.poster_path) : "";
+                        return '<div class="renvex-search-item" onclick="openPopup(' + m.id + ')"><img src="' + poster + '" alt="' + (m.title || '') + '"><span>' + m.title + ' (' + year + ')</span></div>';
+                    }).join("");
+                }
+                resultsBox.classList.add("active");
+            }
+
+            window.renvexRunSearch = runSearch;
+            input.addEventListener("input", runSearch);
+            btn.addEventListener("click", runSearch);
+        })();
+
+        // Control remoto virtual + Teclado virtual integrado + Pantalla completa con control visible
+        (function () {
+            var remote = document.getElementById("tv-remote");
+            var kb = document.getElementById("tv-keyboard");
+            var kbKeysWrap = document.getElementById("tv-kb-keys");
+            var kbPreview = document.getElementById("tv-kb-preview");
+            if (!remote || !kb || !kbKeysWrap) return;
+
+            var currentEl = null;
+            var activeInput = null;
+
+            var kbRows = [
+                ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+                ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+                ["A", "S", "D", "F", "G", "H", "J", "K", "L", "Ñ"],
+                ["Z", "X", "C", "V", "B", "N", "M", ".", "@"],
+                ["ESPACIO", "⌫", "LIMPIAR", "CERRAR", "↵"]
+            ];
+
+            kbKeysWrap.innerHTML = kbRows.map(function (row) {
+                return '<div class="tv-kb-row">' + row.map(function (k) {
+                    var cls = "tv-key";
+                    if (k === "ESPACIO" || k === "LIMPIAR" || k === "CERRAR") cls += " wide";
+                    if (k === "↵") cls += " accent";
+                    return '<button type="button" class="' + cls + '" data-key="' + k + '">' + k + '</button>';
+                }).join("") + '</div>';
+            }).join("");
+
+            function openVirtualKeyboard(inputEl) {
+                activeInput = inputEl;
+                kbPreview.innerText = activeInput.value || activeInput.placeholder || "";
+                kb.classList.add("active");
+                var firstKey = kb.querySelector(".tv-key");
+                if (firstKey) setFocus(firstKey);
+            }
+
+            function closeVirtualKeyboard() {
+                kb.classList.remove("active");
+                if (activeInput) {
+                    var ref = activeInput;
+                    activeInput = null;
+                    setFocus(ref);
+                }
+            }
+
+            function pressKey(k) {
+                if (!activeInput) return;
+                if (k === "⌫") {
+                    activeInput.value = activeInput.value.slice(0, -1);
+                } else if (k === "LIMPIAR") {
+                    activeInput.value = "";
+                } else if (k === "ESPACIO") {
+                    activeInput.value += " ";
+                } else if (k === "CERRAR") {
+                    closeVirtualKeyboard();
+                    return;
+                } else if (k === "↵") {
+                    activeInput.dispatchEvent(new Event("input", { bubbles: true }));
+                    if (activeInput.id === "renvex-search-input" && typeof window.renvexRunSearch === "function") {
+                        window.renvexRunSearch();
+                    }
+                    closeVirtualKeyboard();
+                    var firstRes = document.querySelector(".renvex-search-item");
+                    if (firstRes) setFocus(firstRes);
+                    return;
+                } else {
+                    activeInput.value += k.toLowerCase();
+                }
+                kbPreview.innerText = activeInput.value || activeInput.placeholder || "";
+                activeInput.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+
+            kb.querySelectorAll(".tv-key").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    pressKey(btn.dataset.key);
+                });
+            });
+
+            function getFocusable() {
+                if (kb.classList.contains("active")) {
+                    return Array.prototype.slice.call(kb.querySelectorAll(".tv-key"));
+                }
+                var overlay = document.getElementById("movie-overlay");
+                var root = (overlay && overlay.classList.contains("active")) ? overlay : document;
+                var selector = "a[href], button:not([disabled]), input, .movie-card, .genre-tag, .renvex-search-item";
+                return Array.prototype.slice.call(root.querySelectorAll(selector)).filter(function (el) {
+                    if (el.closest("#tv-remote") || el.closest("#tv-keyboard") || el.closest("#onboarding-flow")) return false;
+                    var rect = el.getBoundingClientRect();
+                    var style = window.getComputedStyle(el);
+                    return rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+                });
+            }
+
+            function setFocus(el) {
+                if (currentEl) currentEl.classList.remove("tv-remote-focus");
+                currentEl = el;
+                if (currentEl) {
+                    currentEl.classList.add("tv-remote-focus");
+                    currentEl.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+                }
+            }
+
+            function moveFocus(dir) {
+                var items = getFocusable();
+                if (!items.length) return;
+                if (!currentEl || items.indexOf(currentEl) === -1) {
+                    setFocus(items[0]);
+                    return;
+                }
+                var cur = currentEl.getBoundingClientRect();
+                var cx = cur.left + cur.width / 2;
+                var cy = cur.top + cur.height / 2;
+                var best = null;
+                var bestScore = Infinity;
+
+                items.forEach(function (el) {
+                    if (el === currentEl) return;
+                    var r = el.getBoundingClientRect();
+                    var dx = (r.left + r.width / 2) - cx;
+                    var dy = (r.top + r.height / 2) - cy;
+                    if (dir === "up" && dy >= -8) return;
+                    if (dir === "down" && dy <= 8) return;
+                    if (dir === "left" && dx >= -8) return;
+                    if (dir === "right" && dx <= 8) return;
+                    var primary = (dir === "up" || dir === "down") ? Math.abs(dy) : Math.abs(dx);
+                    var secondary = (dir === "up" || dir === "down") ? Math.abs(dx) : Math.abs(dy);
+                    var score = primary + secondary * 2.2;
+                    if (score < bestScore) { bestScore = score; best = el; }
+                });
+                if (best) setFocus(best);
+            }
+
+            function getPopupVideo() {
+                return document.querySelector("#movie-overlay video");
+            }
+
+            document.getElementById("tv-remote-toggle").addEventListener("click", function () {
+                remote.classList.toggle("minimized");
+                this.innerText = remote.classList.contains("minimized") ? "☰" : "—";
+            });
+
+            document.getElementById("tv-up").addEventListener("click", function () { moveFocus("up"); });
+            document.getElementById("tv-down").addEventListener("click", function () { moveFocus("down"); });
+            document.getElementById("tv-left").addEventListener("click", function () { moveFocus("left"); });
+            document.getElementById("tv-right").addEventListener("click", function () { moveFocus("right"); });
+
+            document.getElementById("tv-ok").addEventListener("click", function () {
+                if (!currentEl) {
+                    var items = getFocusable();
+                    if (items.length) setFocus(items[0]);
+                    return;
+                }
+                if (currentEl.tagName === "INPUT") {
+                    openVirtualKeyboard(currentEl);
+                } else {
+                    currentEl.click();
+                }
+            });
+
+            document.getElementById("tv-back").addEventListener("click", function () {
+                if (document.body.classList.contains("video-is-fullscreen")) {
+                    document.body.classList.remove("video-is-fullscreen");
+                    var fsBtn = document.getElementById("tv-fullscreen");
+                    if (fsBtn) fsBtn.innerText = "⛶ Pantalla completa";
+                    if (document.fullscreenElement && document.exitFullscreen) {
+                        document.exitFullscreen().catch(function () {});
+                    }
+                    return;
+                }
+                if (kb.classList.contains("active")) {
+                    closeVirtualKeyboard();
+                    return;
+                }
+                var closeBtn = document.getElementById("popup-close");
+                var overlay = document.getElementById("movie-overlay");
+                var searchBox = document.getElementById("renvex-search-results");
+                if (overlay && overlay.classList.contains("active") && closeBtn) {
+                    closeBtn.click();
+                } else if (searchBox && searchBox.classList.contains("active")) {
+                    searchBox.classList.remove("active");
+                } else if (window.history.length > 1) {
+                    window.history.back();
+                }
+            });
+
+            document.getElementById("tv-home").addEventListener("click", function () { window.location.href = "index.html"; });
+            document.getElementById("tv-movies").addEventListener("click", function () { window.location.href = "Movies.html"; });
+
+            document.getElementById("tv-search").addEventListener("click", function () {
+                var input = document.getElementById("renvex-search-input");
+                if (input) openVirtualKeyboard(input);
+            });
+
+            document.getElementById("tv-play").addEventListener("click", function () {
+                var vid = getPopupVideo();
+                if (vid) { if (vid.paused) vid.play(); else vid.pause(); }
+            });
+            document.getElementById("tv-vol-up").addEventListener("click", function () {
+                var vid = getPopupVideo();
+                if (vid) vid.volume = Math.min(1, vid.volume + 0.1);
+            });
+            document.getElementById("tv-vol-down").addEventListener("click", function () {
+                var vid = getPopupVideo();
+                if (vid) vid.volume = Math.max(0, vid.volume - 0.1);
+            });
+            document.getElementById("tv-mute").addEventListener("click", function () {
+                var vid = getPopupVideo();
+                if (vid) vid.muted = !vid.muted;
+            });
+
+            document.getElementById("tv-fullscreen").addEventListener("click", function () {
+                var vid = getPopupVideo();
+                if (!vid) return;
+
+                var isFull = document.body.classList.contains("video-is-fullscreen");
+                if (isFull) {
+                    document.body.classList.remove("video-is-fullscreen");
+                    this.innerText = "⛶ Pantalla completa";
+                    if (document.fullscreenElement) {
+                        if (document.exitFullscreen) document.exitFullscreen().catch(function () {});
+                        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+                    }
+                } else {
+                    document.body.classList.add("video-is-fullscreen");
+                    this.innerText = "✕ Salir pantalla";
+                    var docEl = document.documentElement;
+                    if (docEl.requestFullscreen) docEl.requestFullscreen().catch(function () {});
+                    else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
+                }
+            });
+        })();
+    </script>
+</body>
+
+</html>

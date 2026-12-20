@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Películas - Renvex</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/responsive.css">
+    <link rel="stylesheet" href="css/hamburger.css">
+    <link rel="shortcut icon" href="icon/Favicon.png" type="image/x-icon">
+
+    <style>
+        /* ── Modo solo control remoto cuando la sesión está iniciada (flecha visible, clics bloqueados) ── */
+        body.tv-mode-locked {
+            cursor: default;
+        }
+
+        body.tv-mode-locked header,
+        body.tv-mode-locked main,
+        body.tv-mode-locked footer,
+        body.tv-mode-locked .overlay {
+            pointer-events: none !important;
+            user-select: none !important;
+        }
+
+        body.tv-mode-locked #tv-remote,
+        body.tv-mode-locked #tv-remote *,
+        body.tv-mode-locked #tv-keyboard,
+        body.tv-mode-locked #tv-keyboard * {
+            pointer-events: auto !important;
+            cursor: pointer;
+        }
+
+        /* ── Buscador en la barra superior ── */
+        .renvex-search {
+            position: relative;
+            display: flex;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 999px;
+            padding: 4px 10px;
+            margin-right: 10px;
+        }
+
+        .renvex-search input {
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #fff;
+            font-family: inherit;
+            font-size: 0.86rem;
+            width: 170px;
+            padding: 4px 6px;
+        }
+
+        .renvex-search input::placeholder { color: #bbb; }
+
+        .renvex-search button {
+            background: transparent;
+            border: none;
+            color: #fff;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            padding: 2px 4px;
+        }
+
+        .renvex-search-results {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            width: 280px;
+            max-height: 320px;
+            overflow-y: auto;
+            background: #141414;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 10px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.8);
+            display: none;
+            z-index: 10000;
+        }
+
+        .renvex-search-results.active { display: block; }
+
+        .renvex-search-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 10px;
+            cursor: pointer;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        }
+
+        .renvex-search-item:hover { background: rgba(255, 255, 255, 0.12); }
+
+        .renvex-search-item img {
+            width: 36px;
+            height: 52px;
+            object-fit: cover;
+            border-radius: 4px;
+            flex-shrink: 0;
+        }
+
+        .renvex-search-item span { color: #fff; font-size: 0.86rem; }
+        .renvex-search-empty { padding: 14px 12px; color: #aaa; font-size: 0.88rem; text-align: center; }
+
+        /* ── Botones de Perfil y Cuenta en el encabezado ── */
+        .header-profile-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 999px;
+            padding: 4px 12px 4px 4px;
+            color: #fff;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            margin-right: 8px;
+        }
+
+        .header-profile-avatar {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .header-account-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 4px;
+            padding: 7px 12px;
+            color: #fff;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            margin-right: 8px;
+        }
+
+        /* ── Control remoto virtual (lado derecho, solo con sesión iniciada) ── */
+        .tv-remote {
+            position: fixed;
+            right: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 118px;
+            background: linear-gradient(180deg, #1f1f1f 0%, #101010 100%);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 26px;
+            padding: 14px 10px 16px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.75);
+            z-index: 2147483647;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            user-select: none;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .tv-remote.visible { display: flex; }
+
+        .tv-remote-header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 4px;
+        }
+
+        .tv-remote-brand { font-size: 0.62rem; font-weight: 800; letter-spacing: 1px; color: #e50914; }
+        .tv-remote-toggle { background: transparent; border: none; color: #aaa; font-size: 0.85rem; cursor: pointer; padding: 0 2px; }
+        .tv-remote.minimized { width: auto; padding: 8px 10px; border-radius: 16px; }
+        .tv-remote.minimized .tv-remote-body { display: none; }
+
+        .tv-remote-body { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+
+        .tv-dpad {
+            position: relative;
+            width: 92px;
+            height: 92px;
+            border-radius: 50%;
+            background: #242424;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            align-items: center;
+            justify-items: center;
+            padding: 4px;
+            box-sizing: border-box;
+        }
+
+        .tv-dpad button {
+            background: transparent;
+            border: none;
+            color: #fff;
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .tv-dpad .tv-ok { background: #e50914; color: #fff; font-size: 0.62rem; font-weight: 800; width: 32px; height: 32px; }
+        .tv-row-btns { display: flex; justify-content: space-between; width: 100%; gap: 6px; }
+
+        .tv-btn {
+            flex: 1;
+            background: #262626;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #fff;
+            border-radius: 10px;
+            padding: 7px 4px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .tv-remote-focus {
+            outline: 3px solid #e50914 !important;
+            outline-offset: 2px !important;
+            box-shadow: 0 0 18px rgba(229, 9, 20, 0.8) !important;
+            transform: scale(1.03);
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+        }
+
+        /* ── Cuando el video está en pantalla completa (pero deja ver el control) ── */
+        body.video-is-fullscreen #movie-overlay {
+            padding: 0 !important;
+            background: #000 !important;
+        }
+
+        body.video-is-fullscreen #movie-popup {
+            width: 100vw !important;
+            height: 100vh !important;
+            max-width: 100vw !important;
+            max-height: 100vh !important;
+            border-radius: 0 !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            overflow: hidden !important;
+        }
+
+        body.video-is-fullscreen .popup-left,
+        body.video-is-fullscreen .popup-cast-details,
+        body.video-is-fullscreen .popup-bottom-banner,
+        body.video-is-fullscreen .popup-similar-wrap,
+        body.video-is-fullscreen #popup-close {
+            display: none !important;
+        }
+
+        body.video-is-fullscreen .popup-top,
+        body.video-is-fullscreen .popup-right,
+        body.video-is-fullscreen .popup-trailer-box,
+        body.video-is-fullscreen #popup-trailer,
+        body.video-is-fullscreen #movie-overlay video {
+            display: block !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            max-width: 100vw !important;
+            max-height: 100vh !important;
+            object-fit: contain !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border-radius: 0 !important;
+            background: #000 !important;
+        }
+
+        /* ── Teclado virtual en pantalla ── */
+        .tv-keyboard {
+            position: fixed;
+            left: 50%;
+            bottom: 18px;
+            transform: translateX(-50%);
+            width: min(680px, calc(100vw - 170px));
+            background: #141414;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 16px;
+            padding: 14px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9);
+            z-index: 2147483646;
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .tv-keyboard.active { display: flex; }
+
+        .tv-kb-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 10px;
+            background: #0b0b0b;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 0.95rem;
+        }
+
+        .tv-kb-preview { flex: 1; min-height: 20px; word-break: break-all; color: #fff; }
+        .tv-kb-row { display: flex; justify-content: center; gap: 6px; }
+
+        .tv-key {
+            flex: 1;
+            min-width: 32px;
+            height: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 8px;
+            background: #242424;
+            color: #fff;
+            font-size: 0.92rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .tv-key.wide { flex: 2.2; }
+        .tv-key.accent { background: #e50914; border-color: #e50914; }
+    </style>
+</head>
+
+<body>
+    <!-- ================= CONTROL REMOTO VIRTUAL (LADO DERECHO) ================= -->
+    <aside id="tv-remote" class="tv-remote" aria-label="Control remoto virtual">
+        <div class="tv-remote-header">
+            <span class="tv-remote-brand">RENVEX TV</span>
+            <button type="button" class="tv-remote-toggle" id="tv-remote-toggle" title="Minimizar / Mostrar">—</button>
+        </div>
+        <div class="tv-remote-body">
+            <div class="tv-dpad">
+                <div></div>
+                <button type="button" id="tv-up" title="Arriba">▲</button>
+                <div></div>
+                <button type="button" id="tv-left" title="Izquierda">◄</button>
+                <button type="button" id="tv-ok" class="tv-ok" title="OK / Seleccionar">OK</button>
+                <button type="button" id="tv-right" title="Derecha">►</button>
+                <div></div>
+                <button type="button" id="tv-down" title="Abajo">▼</button>
+                <div></div>
+            </div>
+
+            <div class="tv-row-btns">
+                <button type="button" class="tv-btn" id="tv-back" title="Atrás / Cerrar">↩</button>
+                <button type="button" class="tv-btn" id="tv-home" title="Inicio">⌂</button>
+                <button type="button" class="tv-btn" id="tv-movies" title="Películas">🎬</button>
+            </div>
+
+            <div class="tv-row-btns">
+                <button type="button" class="tv-btn" id="tv-search" title="Buscar (abre teclado virtual)">🔍</button>
+                <button type="button" class="tv-btn" id="tv-play" title="Reproducir / Pausar">▶❚❚</button>
+            </div>
+
+            <div class="tv-row-btns">
+                <button type="button" class="tv-btn" id="tv-vol-down" title="Bajar volumen">−</button>
+                <button type="button" class="tv-btn" id="tv-mute" title="Silenciar">🔇</button>
+                <button type="button" class="tv-btn" id="tv-vol-up" title="Subir volumen">+</button>
+            </div>
+
+            <div class="tv-row-btns">
+                <button type="button" class="tv-btn" id="tv-fullscreen" title="Pantalla completa">⛶ Pantalla completa</button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ================= TECLADO VIRTUAL EN PANTALLA ================= -->
+    <div id="tv-keyboard" class="tv-keyboard" aria-label="Teclado virtual">
+        <div class="tv-kb-header">
+            <span id="tv-kb-preview" class="tv-kb-preview"></span>
+            <span style="color:#888;font-size:0.75rem;">Teclado virtual</span>
+        </div>
+        <div id="tv-kb-keys"></div>
+    </div>
+
+    <!-- ================= ENCABEZADO / BARRA SUPERIOR DE RENVEX ================= -->
+    <header class="header">
+        <a href="index.html" class="logo">
+            <span class="logo-icon" aria-hidden="true">
+                <svg viewBox="0 0 32 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M16 0L31.5 9V27L16 36L0.5 27V9L16 0Z" fill="#e50914" />
+                    <path d="M13 11L22 18L13 25V11Z" fill="#fff" />
+                </svg>
+            </span>
+            <span class="logo-text">Renvex</span>
+        </a>
+
+        <nav class="nav" aria-label="Navegación principal">
+            <ul class="nav-list">
+                <li><a href="index.html" class="nav-link">Inicio</a></li>
+                <li><a href="Movies.html" class="nav-link active">Películas</a></li>
+            </ul>
+        </nav>
+
+        <div class="header-actions">
+            <div class="renvex-search">
+                <input type="text" id="renvex-search-input" placeholder="Buscar película..." autocomplete="off">
+                <button id="renvex-search-btn" type="button" aria-label="Buscar">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="7" />
+                        <path d="M20 20L16 16" />
+                    </svg>
+                </button>
+                <div id="renvex-search-results" class="renvex-search-results"></div>
+            </div>
+
+            <button type="button" class="header-profile-chip" id="header-profile-chip" style="display:none;" title="Cambiar perfil de reproducción">
+                <span class="header-profile-avatar" id="header-profile-avatar">U</span>
+                <span id="header-profile-name">Perfil</span>
+            </button>
+
+            <button type="button" class="header-account-btn" id="header-account-btn" style="display:none;" title="Administrar cuenta y suscripción">Cuenta</button>
+
+            <button type="button" class="sign-in-btn" id="main-logout-btn">Cerrar sesión</button>
+            <button type="button" class="hamburger" id="hamburger" aria-label="Abrir menú" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ================= CONTENIDO PRINCIPAL (CON TODAS LAS PELÍCULAS) ================= -->
+    <main class="main">
+        <section class="section">
+            <div class="section-header">
+                <h2 class="section-title">Todas las películas</h2>
+            </div>
+            <div class="genre-tags" id="genre-tags" style="margin-bottom:24px;"></div>
+            <div class="movie-grid" id="all-movies"></div>
+        </section>
+
+        <section class="section">
+            <div class="section-header">
+                <h2 class="section-title">Películas populares</h2>
+            </div>
+            <div class="movie-grid" id="popular-movies"></div>
+        </section>
+
+        <section class="section">
+            <div class="section-header">
+                <h2 class="section-title">Nuevos lanzamientos</h2>
+            </div>
+            <div class="movie-grid" id="new-releases"></div>
+        </section>
+
+        <section class="section">
+            <div class="section-header">
+                <h2 class="section-title">Mejor valoradas</h2>
+            </div>
+            <div class="movie-grid" id="top-rated"></div>
+        </section>
+    </main>
+
+    <!-- ================= POPUP DE DETALLES Y VIDEO .MP4 ================= -->
+    <div class="overlay" id="movie-overlay">
+        <div class="popup" id="movie-popup">
+            <button class="close-btn" id="popup-close">✕</button>
+
+            <div class="popup-top">
+                <div class="popup-left">
+                    <div class="popup-poster-wrap">
+                        <img src="" alt="" class="popup-poster" id="popup-poster">
+                        <div class="popup-poster-overlay"></div>
+                        <div class="popup-poster-text">
+                            <p class="popup-director-label" id="popup-director-label"></p>
+                            <h2 class="popup-title" id="popup-title"></h2>
+                            <p class="popup-tagline" id="popup-tagline"></p>
+                            <p class="popup-directed-by" id="popup-directed-by"></p>
+                        </div>
+                    </div>
+
+                    <div class="popup-left-info">
+                        <div class="popup-chips" id="popup-chips"></div>
+                        <p class="popup-genres" id="popup-genres"></p>
+                        <p class="popup-overview" id="popup-overview"></p>
+
+                        <div class="popup-action-btns">
+                            <button class="watchlist-btn" id="popup-watchlist">+ Mi lista</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="popup-right">
+                    <div class="popup-trailer-box">
+                        <div id="popup-trailer" class="popup-trailer-inner"></div>
+                    </div>
+
+                    <div class="popup-cast-details">
+                        <div class="popup-cast-col">
+                            <p class="popup-col-label">REPARTO</p>
+                            <div class="popup-cast-grid" id="popup-cast"></div>
+                        </div>
+
+                        <div class="popup-details-col">
+                            <p class="popup-col-label">DETALLES</p>
+                            <div class="popup-details-grid" id="popup-details-grid"></div>
+                            <div class="popup-details-grid" id="popup-extra-details"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="popup-stats" style="display:none;"></div>
+
+            <div class="popup-bottom-banner">
+                <img src="" alt="" class="popup-bottom-bg" id="popup-bottom-bg">
+                <div class="popup-bottom-overlay"></div>
+                <div class="popup-bottom-content" id="popup-bottom-content"></div>
+            </div>
+
+            <div class="popup-similar-wrap">
+                <div class="popup-section-header">
+                    <span class="popup-section-title">Películas similares</span>
+                    <a href="Movies.html" class="popup-view-all">Ver todo</a>
+                </div>
+                <div class="popup-similar-grid" id="popup-similar"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= FOOTER ================= -->
+    <footer class="footer">
+        <div class="footer-grid">
+            <div class="footer-brand">
+                <a href="index.html" class="logo footer-logo">
+                    <span class="logo-icon" aria-hidden="true">
+                        <svg viewBox="0 0 32 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M16 0L31.5 9V27L16 36L0.5 27V9L16 0Z" fill="#e50914" />
+                            <path d="M13 11L22 18L13 25V11Z" fill="#fff" />
+                        </svg>
+                    </span>
+                    <span class="logo-text">Renvex</span>
+                </a>
+                <p class="footer-desc">Tu destino definitivo para ver en streaming las últimas películas y series. Disfruta en calidad HD.</p>
+            </div>
+            <div class="footer-col">
+                <h3 class="footer-heading">Enlaces rápidos</h3>
+                <ul class="footer-links">
+                    <li><a href="index.html">Inicio</a></li>
+                    <li><a href="Movies.html">Películas</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h3 class="footer-heading">Géneros</h3>
+                <ul class="footer-links">
+                    <li><a href="#">Acción</a></li>
+                    <li><a href="#">Comedia</a></li>
+                    <li><a href="#">Drama</a></li>
+                    <li><a href="#">Terror</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h3 class="footer-heading">Soporte</h3>
+                <ul class="footer-links">
+                    <li><a href="#">Centro de ayuda</a></li>
+                    <li><a href="#">Condiciones de uso</a></li>
+                    <li><a href="#">Privacidad</a></li>
+                </ul>
+            </div>
+            <div class="footer-col footer-newsletter">
+                <h3 class="footer-heading">Boletín</h3>
+                <p class="footer-desc">Suscríbete para recibir novedades.</p>
+                <form class="newsletter-form">
+                    <input type="email" class="newsletter-input" placeholder="Introduce tu correo electrónico">
+                    <button type="submit" class="newsletter-btn">Suscribirse</button>
+                </form>
+            </div>
+        </div>
+        <p class="footer-copyright">© 2026 Renvex. Todos los derechos reservados.</p>
+    </footer>
+
+    <!-- ================= ARCHIVOS JAVASCRIPT EXTERNOS ================= -->
+    <script src="js/datos.js"></script>
+    <script src="js/popup.js"></script>
+    <script src="js/movies.js"></script>
+
+    <!-- ================= LÓGICA DE PERFIL, CUENTA, BUSCADOR, BLOQUEO, CONTROL REMOTO Y TECLADO VIRTUAL ================= -->
+    <script>
+        function isTvModeActive() {
+            return localStorage.getItem("renvex_onboarded") === "true";
+        }
+
+        // Bloquear teclado físico y ratón cuando la sesión está iniciada
+        document.addEventListener("keydown", function (e) {
+            if (isTvModeActive()) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        }, true);
+
+        document.addEventListener("mousedown", function (e) {
+            if (!isTvModeActive()) return;
+            if (e.target.closest("#tv-remote") || e.target.closest("#tv-keyboard")) return;
+            e.preventDefault();
+            e.stopPropagation();
+        }, true);
+
+        document.addEventListener("wheel", function (e) {
+            if (!isTvModeActive()) return;
+            e.preventDefault();
+        }, { passive: false, capture: true });
+
+        (function () {
+            var chip = document.getElementById("header-profile-chip");
+            var avatar = document.getElementById("header-profile-avatar");
+            var nameEl = document.getElementById("header-profile-name");
+            var accBtn = document.getElementById("header-account-btn");
+            var logoutBtn = document.getElementById("main-logout-btn");
+            var remote = document.getElementById("tv-remote");
+            var isLogged = isTvModeActive();
+
+            if (remote) {
+                if (isLogged) {
+                    remote.classList.add("visible");
+                    document.body.classList.add("tv-mode-locked");
+                } else {
+                    remote.classList.remove("visible");
+                    document.body.classList.remove("tv-mode-locked");
+                    document.body.classList.remove("video-is-fullscreen");
+                }
+            }
+
+            if (accBtn) {
+                accBtn.style.display = isLogged ? "inline-flex" : "none";
+                accBtn.addEventListener("click", function () { window.location.href = "index.html?cuenta=1"; });
+            }
+
+            if (chip && avatar && nameEl) {
+                try {
+                    var active = JSON.parse(localStorage.getItem("renvex_active_profile") || "null");
+                    if (active && isLogged) {
+                        chip.style.display = "inline-flex";
+                        avatar.style.background = active.color || "#e50914";
+                        avatar.innerText = (active.name || "U").charAt(0).toUpperCase();
+                        nameEl.innerText = active.name || "Perfil";
+                    }
+                } catch (e) {}
+                chip.addEventListener("click", function () { window.location.href = "index.html?perfiles=1"; });
+            }
+
+            if (logoutBtn) {
+                logoutBtn.addEventListener("click", function () {
+                    localStorage.removeItem("renvex_onboarded");
+                    localStorage.removeItem("renvex_active_profile");
+                    window.location.href = "index.html";
+                });
+            }
+        })();
+
+        // Buscador instantáneo y tolerante a similitudes
+        (function () {
+            var input = document.getElementById("renvex-search-input");
+            var btn = document.getElementById("renvex-search-btn");
+            var resultsBox = document.getElementById("renvex-search-results");
+            if (!input || !btn || !resultsBox || typeof RENVEX_DATA === "undefined") return;
+
+            var posterBase = "https://image.tmdb.org/t/p/w500";
+            var uniqueMovies = [];
+            var seen = new Set();
+
+            [].concat(
+                RENVEX_DATA.trending || [],
+                RENVEX_DATA.popular || [],
+                RENVEX_DATA.nowPlaying || [],
+                RENVEX_DATA.topRated || []
+            ).forEach(function (m) {
+                if (m && !seen.has(Number(m.id))) {
+                    seen.add(Number(m.id));
+                    uniqueMovies.push(m);
+                }
+            });
+
+            function normalizeText(str) {
+                return (str || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+            }
+
+            function runSearch() {
+                var q = normalizeText(input.value);
+                if (!q) {
+                    resultsBox.classList.remove("active");
+                    resultsBox.innerHTML = "";
+                    return;
+                }
+                var queryWords = q.split(/\s+/).filter(Boolean);
+                var matches = uniqueMovies.filter(function (m) {
+                    var title = normalizeText(m.title);
+                    var origTitle = normalizeText(m.original_title);
+                    var overview = normalizeText(m.overview);
+                    var combined = title + " " + origTitle + " " + overview;
+                    if (title.includes(q) || origTitle.includes(q) || overview.includes(q)) return true;
+                    return queryWords.every(function (word) { return combined.includes(word); });
+                });
+
+                if (matches.length === 0) {
+                    resultsBox.innerHTML = '<div class="renvex-search-empty">No hay resultados</div>';
+                } else {
+                    resultsBox.innerHTML = matches.map(function (m) {
+                        var year = m.release_date ? m.release_date.slice(0, 4) : "N/A";
+                        var poster = m.poster_path ? (posterBase + m.poster_path) : "";
+                        return '<div class="renvex-search-item" onclick="openPopup(' + m.id + ')"><img src="' + poster + '" alt="' + (m.title || '') + '"><span>' + m.title + ' (' + year + ')</span></div>';
+                    }).join("");
+                }
+                resultsBox.classList.add("active");
+            }
+
+            window.renvexRunSearch = runSearch;
+            input.addEventListener("input", runSearch);
+            btn.addEventListener("click", runSearch);
+        })();
+
+        // Control remoto virtual + Teclado virtual integrado + Pantalla completa con control visible
+        (function () {
+            var remote = document.getElementById("tv-remote");
+            var kb = document.getElementById("tv-keyboard");
+            var kbKeysWrap = document.getElementById("tv-kb-keys");
+            var kbPreview = document.getElementById("tv-kb-preview");
+            if (!remote || !kb || !kbKeysWrap) return;
+
+            var currentEl = null;
+            var activeInput = null;
+
+            var kbRows = [
+                ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+                ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+                ["A", "S", "D", "F", "G", "H", "J", "K", "L", "Ñ"],
+                ["Z", "X", "C", "V", "B", "N", "M", ".", "@"],
+                ["ESPACIO", "⌫", "LIMPIAR", "CERRAR", "↵"]
+            ];
+
+            kbKeysWrap.innerHTML = kbRows.map(function (row) {
+                return '<div class="tv-kb-row">' + row.map(function (k) {
+                    var cls = "tv-key";
+                    if (k === "ESPACIO" || k === "LIMPIAR" || k === "CERRAR") cls += " wide";
+                    if (k === "↵") cls += " accent";
+                    return '<button type="button" class="' + cls + '" data-key="' + k + '">' + k + '</button>';
+                }).join("") + '</div>';
+            }).join("");
+
+            function openVirtualKeyboard(inputEl) {
+                activeInput = inputEl;
+                kbPreview.innerText = activeInput.value || activeInput.placeholder || "";
+                kb.classList.add("active");
+                var firstKey = kb.querySelector(".tv-key");
+                if (firstKey) setFocus(firstKey);
+            }
+
+            function closeVirtualKeyboard() {
+                kb.classList.remove("active");
+                if (activeInput) {
+                    var ref = activeInput;
+                    activeInput = null;
+                    setFocus(ref);
+                }
+            }
+
+            function pressKey(k) {
+                if (!activeInput) return;
+                if (k === "⌫") {
+                    activeInput.value = activeInput.value.slice(0, -1);
+                } else if (k === "LIMPIAR") {
+                    activeInput.value = "";
+                } else if (k === "ESPACIO") {
+                    activeInput.value += " ";
+                } else if (k === "CERRAR") {
+                    closeVirtualKeyboard();
+                    return;
+                } else if (k === "↵") {
+                    activeInput.dispatchEvent(new Event("input", { bubbles: true }));
+                    if (activeInput.id === "renvex-search-input" && typeof window.renvexRunSearch === "function") {
+                        window.renvexRunSearch();
+                    }
+                    closeVirtualKeyboard();
+                    var firstRes = document.querySelector(".renvex-search-item");
+                    if (firstRes) setFocus(firstRes);
+                    return;
+                } else {
+                    activeInput.value += k.toLowerCase();
+                }
+                kbPreview.innerText = activeInput.value || activeInput.placeholder || "";
+                activeInput.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+
+            kb.querySelectorAll(".tv-key").forEach(function (btn) {
+                btn.addEventListener("click", function () { pressKey(btn.dataset.key); });
+            });
+
+            function getFocusable() {
+                if (kb.classList.contains("active")) {
+                    return Array.prototype.slice.call(kb.querySelectorAll(".tv-key"));
+                }
+                var overlay = document.getElementById("movie-overlay");
+                var root = (overlay && overlay.classList.contains("active")) ? overlay : document;
+                var selector = "a[href], button:not([disabled]), input, .movie-card, .genre-tag, .renvex-search-item";
+                return Array.prototype.slice.call(root.querySelectorAll(selector)).filter(function (el) {
+                    if (el.closest("#tv-remote") || el.closest("#tv-keyboard")) return false;
+                    var rect = el.getBoundingClientRect();
+                    var style = window.getComputedStyle(el);
+                    return rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+                });
+            }
+
+            function setFocus(el) {
+                if (currentEl) currentEl.classList.remove("tv-remote-focus");
+                currentEl = el;
+                if (currentEl) {
+                    currentEl.classList.add("tv-remote-focus");
+                    currentEl.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+                }
+            }
+
+            function moveFocus(dir) {
+                var items = getFocusable();
+                if (!items.length) return;
+                if (!currentEl || items.indexOf(currentEl) === -1) { setFocus(items[0]); return; }
+                var cur = currentEl.getBoundingClientRect();
+                var cx = cur.left + cur.width / 2;
+                var cy = cur.top + cur.height / 2;
+                var best = null;
+                var bestScore = Infinity;
+
+                items.forEach(function (el) {
+                    if (el === currentEl) return;
+                    var r = el.getBoundingClientRect();
+                    var dx = (r.left + r.width / 2) - cx;
+                    var dy = (r.top + r.height / 2) - cy;
+                    if (dir === "up" && dy >= -8) return;
+                    if (dir === "down" && dy <= 8) return;
+                    if (dir === "left" && dx >= -8) return;
+                    if (dir === "right" && dx <= 8) return;
+                    var primary = (dir === "up" || dir === "down") ? Math.abs(dy) : Math.abs(dx);
+                    var secondary = (dir === "up" || dir === "down") ? Math.abs(dx) : Math.abs(dy);
+                    var score = primary + secondary * 2.2;
+                    if (score < bestScore) { bestScore = score; best = el; }
+                });
+                if (best) setFocus(best);
+            }
+
+            function getPopupVideo() { return document.querySelector("#movie-overlay video"); }
+
+            document.getElementById("tv-remote-toggle").addEventListener("click", function () {
+                remote.classList.toggle("minimized");
+                this.innerText = remote.classList.contains("minimized") ? "☰" : "—";
+            });
+
+            document.getElementById("tv-up").addEventListener("click", function () { moveFocus("up"); });
+            document.getElementById("tv-down").addEventListener("click", function () { moveFocus("down"); });
+            document.getElementById("tv-left").addEventListener("click", function () { moveFocus("left"); });
+            document.getElementById("tv-right").addEventListener("click", function () { moveFocus("right"); });
+
+            document.getElementById("tv-ok").addEventListener("click", function () {
+                if (!currentEl) {
+                    var items = getFocusable();
+                    if (items.length) setFocus(items[0]);
+                    return;
+                }
+                if (currentEl.tagName === "INPUT") openVirtualKeyboard(currentEl);
+                else currentEl.click();
+            });
+
+            document.getElementById("tv-back").addEventListener("click", function () {
+                if (document.body.classList.contains("video-is-fullscreen")) {
+                    document.body.classList.remove("video-is-fullscreen");
+                    var fsBtn = document.getElementById("tv-fullscreen");
+                    if (fsBtn) fsBtn.innerText = "⛶ Pantalla completa";
+                    if (document.fullscreenElement && document.exitFullscreen) {
+                        document.exitFullscreen().catch(function () {});
+                    }
+                    return;
+                }
+                if (kb.classList.contains("active")) { closeVirtualKeyboard(); return; }
+                var closeBtn = document.getElementById("popup-close");
+                var overlay = document.getElementById("movie-overlay");
+                var searchBox = document.getElementById("renvex-search-results");
+                if (overlay && overlay.classList.contains("active") && closeBtn) closeBtn.click();
+                else if (searchBox && searchBox.classList.contains("active")) searchBox.classList.remove("active");
+                else if (window.history.length > 1) window.history.back();
+            });
+
+            document.getElementById("tv-home").addEventListener("click", function () { window.location.href = "index.html"; });
+            document.getElementById("tv-movies").addEventListener("click", function () { window.location.href = "Movies.html"; });
+            document.getElementById("tv-search").addEventListener("click", function () {
+                var input = document.getElementById("renvex-search-input");
+                if (input) openVirtualKeyboard(input);
+            });
+            document.getElementById("tv-play").addEventListener("click", function () {
+                var vid = getPopupVideo();
+                if (vid) { if (vid.paused) vid.play(); else vid.pause(); }
+            });
+            document.getElementById("tv-vol-up").addEventListener("click", function () {
+                var vid = getPopupVideo();
+                if (vid) vid.volume = Math.min(1, vid.volume + 0.1);
+            });
+            document.getElementById("tv-vol-down").addEventListener("click", function () {
+                var vid = getPopupVideo();
+                if (vid) vid.volume = Math.max(0, vid.volume - 0.1);
+            });
+            document.getElementById("tv-mute").addEventListener("click", function () {
+                var vid = getPopupVideo();
+                if (vid) vid.muted = !vid.muted;
+            });
+
+            document.getElementById("tv-fullscreen").addEventListener("click", function () {
+                var vid = getPopupVideo();
+                if (!vid) return;
+
+                var isFull = document.body.classList.contains("video-is-fullscreen");
+                if (isFull) {
+                    document.body.classList.remove("video-is-fullscreen");
+                    this.innerText = "⛶ Pantalla completa";
+                    if (document.fullscreenElement) {
+                        if (document.exitFullscreen) document.exitFullscreen().catch(function () {});
+                        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+                    }
+                } else {
+                    document.body.classList.add("video-is-fullscreen");
+                    this.innerText = "✕ Salir pantalla";
+                    var docEl = document.documentElement;
+                    if (docEl.requestFullscreen) docEl.requestFullscreen().catch(function () {});
+                    else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
+                }
+            });
+        })();
+    </script>
+</body>
+
+</html>
